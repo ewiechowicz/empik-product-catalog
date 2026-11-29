@@ -1,0 +1,223 @@
+# Incremental implementation plan
+
+This plan prioritizes a working, maintainable end-to-end application and preservation of the ACTIVE-product invariant. Items marked **Proposal** are architectural options, not finalized decisions. The assignment is time-bounded, so some data-volume and UX requirements may require a focused implementation or documented simplification.
+
+## Actual progress — Milestone 0 bootstrap
+
+Completed on 2026-11-29:
+
+- Docker Desktop, Docker Engine 28.1.1 and Docker Compose 2.35.1 verified.
+- MySQL 8.4.13 started from `mysql:8.4`, with named volume and health check.
+- Backend, Flyway migration and `/api/health` endpoint added and verified.
+- React/TypeScript/Vite frontend added with Material UI, TanStack Query and React Router.
+- Dockerfiles and complete Docker Compose services added.
+- Backend Testcontainers tests and frontend build/lint verified.
+- No domain functionality or Git commits were created.
+
+## Milestone 0 — Verified project skeleton
+
+**Core**
+
+1. Verify Java 21, Maven, Node.js, Docker and Docker Compose locally; do not upgrade or install them as part of the skeleton setup.
+2. Create a minimal monorepo structure for backend and frontend.
+3. Configure Spring Boot, MySQL and Flyway; run Flyway migrations.
+4. Configure React, TypeScript and Vite.
+5. Add Docker Compose and document the single-command startup approach.
+6. Add smoke tests and verify the complete skeleton starts locally.
+7. Create and verify the initial application skeleton commit only after explicit approval.
+
+**Compatibility focus**
+
+- macOS Monterey 12.7.6 is installed on Intel x86_64.
+- Prefer Docker images with `linux/amd64` compatibility or verify a native ARM/AMD64 mismatch is absent.
+- Test Java 21 availability under this operating system before building backend dependencies.
+- Keep Maven and npm commands explicit and avoid global environment assumptions.
+- Pin tool and image versions where compatibility or reproducibility requires it.
+
+## Milestone 1 — Core domain and database model
+
+**Core**
+
+1. Model categories, attributes, category-attribute inheritance, dictionaries and products.
+2. Add `TEXT`, `NUMBER`, `BOOLEAN` and `DICTIONARY` attribute handling.
+3. Represent required and single- or multi-valued attributes explicitly.
+4. Use MySQL constraints and indexes for EAN uniqueness and common filters.
+5. Implement full category-path retrieval.
+6. Implement optimistic locking for products.
+7. Add backend unit/integration tests for model and persistence behavior.
+
+**Proposal**
+
+- Store category attribute inheritance through category-level associations instead of copying inherited definitions into every category.
+- Store typed attribute values in a normalized table with database constraints for value shape and indexable lookup columns.
+- Use a single current-version product record with optimistic locking; alternative event/versioned histories are out of scope.
+
+**Technical risks**
+
+- Arbitrary-depth category queries must avoid recursive per-node queries.
+- Multi-valued and dictionary values create join and cardinality costs.
+- The lack of native Java 21 or Docker currently on this workstation could block verification until infrastructure is made available with user approval.
+
+## Milestone 2 — Active invariant and product API
+
+**Core**
+
+1. Define a single backend service as the invariant boundary for create, update and status changes.
+2. Calculate applicable attributes, including inherited attributes, for a product category.
+3. Reject activation when a required attribute is missing or invalid.
+4. Prevent an `ACTIVE` product from retaining missing required attributes after editing.
+5. Validate text, number, boolean, dictionary and multi-value rules on the backend.
+6. Prevent duplicate dictionary values and expose dictionary creation.
+7. Implement create/edit/category-change endpoints with validation errors.
+
+**Category-change proposal**
+
+- Preserve values whose attributes remain applicable and detach or retain only metadata for values that are no longer applicable.
+- The final behavior will be documented in `README.md` and tested; a final decision is not made at planning time.
+
+**Alternative considered**
+
+- Reject category changes with incompatible values: safest for data integrity but less convenient.
+- Automatically remove obsolete values: convenient but potentially destructive.
+- Retain obsolete values as inactive metadata: preserves auditability but adds product complexity.
+
+**Tests**
+
+- Unit tests for applicability and completeness calculations.
+- Integration tests for activation, edits and category changes.
+- Test an active product under concurrent updates where the final database state remains valid.
+
+## Milestone 3 — Product listing
+
+**Core**
+
+1. Implement server-side pagination and sorting.
+2. Implement partial name/EAN search.
+3. Implement category filtering with descendant categories.
+4. Implement status filtering.
+5. Implement filtering by dictionary attribute value.
+6. Return complete category paths and completeness totals.
+7. Add database indexes for the main filters and bounded sort paths.
+
+**Core frontend**
+
+1. Build a shareable URL-backed list view with React Router search parameters.
+2. Preserve filters, sorting and page across refreshes.
+3. Use TanStack Query for server state and loading/error handling.
+4. Use Material UI for controls and table presentation.
+
+**Proposal**
+
+- Offset pagination for the first implementation is acceptable for a bounded assignment, with keyset pagination considered if the generated dataset reveals large-page instability or cost issues.
+
+**Tests**
+
+- Backend query/filter integration tests.
+- Frontend URL-state tests or Vitest component tests for refresh/share behavior.
+- A small realistic dataset test for descendant filtering and dictionary joins.
+
+## Milestone 4 — Dynamic product forms
+
+**Core**
+
+1. Return dynamic attribute definitions for a category, including inherited attributes.
+2. Render controls according to attribute type and cardinality.
+3. Validate required fields and supported values in the UI and backend.
+4. Support inline creation of missing dictionary values.
+5. Handle category changes and display which values remain applicable.
+6. Display optimistic-lock conflicts clearly and offer refresh/retry workflows.
+
+**Concurrent editing proposal**
+
+- Use a product version field and reject stale `PUT`/`PATCH` requests with HTTP 409 Conflict.
+- The UI reloads the latest product and asks the user to reapply changes.
+
+**Tests**
+
+- Frontend tests for type-specific controls and validation.
+- Backend tests for stale writes and category-change behavior.
+
+## Milestone 5 — Bulk updates
+
+**Core**
+
+1. Support explicit individual product selection.
+2. Support `select all matching current filters` without loading every product into the browser.
+3. Set one selected attribute across the selection.
+4. Execute updates transactionally or in bounded batches.
+5. Revalidate every resulting `ACTIVE` product invariant.
+6. Return counts of updated, unchanged and rejected products or a clear failure summary.
+
+**Proposal**
+
+- Use server-side filter criteria for select-all rather than sending tens of thousands of IDs.
+- Process in bounded transactions/batches to reduce lock duration and memory use.
+- Reject any operation that would make an active product incomplete; alternative partial-success behavior must be explicitly reported.
+
+**Technical risks**
+
+- Large selections can create oversized SQL lists, long locks and transaction rollback costs.
+- Concurrent edits require version or revalidation handling.
+- The bulk operation may need to stop before a partial update rather than silently accept partial success.
+
+**Tests**
+
+- Individual selection, filter-based select-all and invariant-preserving update tests.
+- Concurrency test for a product changed after bulk-operation validation.
+
+## Milestone 6 — Production-like data generator
+
+**Core**
+
+1. Generate approximately 500 categories with up to 6 hierarchy levels.
+2. Generate approximately 300 attributes.
+3. Generate a 50,000-value dictionary.
+4. Generate 200,000 products with realistic status, category and attribute distributions.
+5. Generate an average of 20 attribute values per product.
+6. Support bounded commands for reset and seed operations.
+7. Measure representative query latency and optimize the highest-cost plans.
+
+**Potential enhancement**
+
+- A staging/CLI mode for seed generation is preferred over running expensive generation automatically during ordinary startup.
+
+**Tests**
+
+- Structural data-volume tests or SQL assertions for counts and hierarchy depth.
+- Smoke test representative listing/search/filter queries.
+- Verify the bulk-update path is correct on a generated subset rather than timing every operation.
+
+## Milestone 7 — Delivery hardening
+
+**Core**
+
+1. Provide `docker compose up` instructions and a complete documented startup.
+2. Run backend unit/integration tests and frontend tests.
+3. Document architecture, alternatives, simplifications, omissions and future improvements in `README.md`.
+4. Document actual AI use, where it helped and where corrections were necessary.
+5. Clean temporary files and preserve a meaningful Git history.
+6. Prepare the private repository or archive deliverable without rewriting existing history.
+
+## Potential enhancements (not required for the focused core)
+
+- Full audit history for product changes.
+- Fine-grained authentication and authorization.
+- Import/export for CSV or spreadsheet formats.
+- Advanced dictionary autocomplete and server-side dictionary search.
+- Workflow approvals and category-management administration.
+- Keyset pagination and read-optimized projections.
+- Full-text search and external search infrastructure.
+- Change events, outbox or asynchronous bulk-operation status tracking.
+- Data warehouse/reporting exports.
+
+## Scope omission decisions
+
+At the start of implementation, authentication and authorization remain out of scope. The exact omission scope for category administration, advanced concurrency UX and bulk-operation administration should remain explicit in `README.md` rather than silently disappearing.
+
+## Cross-cutting priorities
+
+- Backend validation is mandatory for every business invariant.
+- Database constraints and transactions protect correctness beyond application validation.
+- Efficient indexes and bounded queries take precedence over speculative optimization.
+- Relevant tests take precedence over implementing every optional enhancement.
+- The final implementation may document a smaller, tested subset if the 4–6 hour constraint prevents all features.
