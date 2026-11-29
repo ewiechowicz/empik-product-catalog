@@ -33,3 +33,20 @@ export function searchDictionary(dictionaryId: number, search: string, page = 0)
 export function createDictionaryValue(dictionaryId: number, value: string) {
   return request<DictionaryValue>(`/api/dictionaries/${dictionaryId}/values`, { method: 'POST', body: JSON.stringify({ value }) })
 }
+
+export interface BulkUpdateRequest {
+  productIds: number[]
+  allMatching: boolean
+  name?: string
+  ean?: string
+  categoryId?: number
+  status?: 'DRAFT' | 'ACTIVE'
+  dictionaryValueId?: number
+  attributeCode: string
+  textValue?: string
+  numberValue?: number
+  booleanValue?: boolean
+  dictionaryValueIdToSet?: number
+}
+export interface BulkUpdateResult { successful: number; skipped: number; failed: number; failedProductIds: number[] }
+export function bulkUpdate(body: BulkUpdateRequest) { return request<BulkUpdateResult>('/api/products/bulk/attribute', { method: 'POST', body: JSON.stringify(body) }) }

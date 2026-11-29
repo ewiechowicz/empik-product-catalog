@@ -1,8 +1,8 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Alert, Box, Button, CircularProgress, MenuItem, Pagination, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material'
-import { getCategories, getProducts } from '../api'
+import { Alert, Box, Button, Checkbox, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Pagination, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material'
+import { bulkUpdate, getCategories, getProducts } from '../api'
 
 function flattenCategories(categories: { id: number; name: string; children: any[] }[], prefix = ''): { id: number; name: string }[] {
   return categories.flatMap(category => [{ id: category.id, name: prefix + category.name }, ...flattenCategories(category.children || [], prefix + category.name + ' > ')])
@@ -29,11 +29,21 @@ export default function ProductsPage() {
     setSearchParams(next)
   }
 
+  const [selectedIds, setSelectedIds] = useState<number[]>([])
+  const [allMatching, setAllMatching] = useState(false)
+  const [bulkOpen, setBulkOpen] = useState(false)
+  const [attributeCode, setAttributeCode] = useState('brand')
+  const [dictionaryValueId, setDictionaryValueId] = useState('1')
+  const [bulkResult, setBulkResult] = useState('')
+
   return (
     <Stack spacing={2}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2 }}>
         <Typography variant="h4">Produkty</Typography>
-        <Button variant="contained" onClick={() => navigate('/products/new')}>Dodaj produkt</Button>
+        <Stack direction="row" spacing={1}>
+          <Button variant="outlined" disabled={selectedIds.length===0 && !allMatching} onClick={() => setBulkOpen(true)}>Masowa aktualizacja</Button>
+          <Button variant="contained" onClick={() => navigate('/products/new')}>Dodaj produkt</Button>
+        </Stack>
       </Box>
       <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
         <TextField label="Nazwa" size="small" value={searchParams.get('name') || ''} onChange={event => updateParam('name', event.target.value)} />
@@ -54,17 +64,72 @@ export default function ProductsPage() {
       {products.isSuccess && products.data.content.length > 0 && (
         <>
           <Table size="small">
-            <TableHead><TableRow><TableCell>Nazwa</TableCell><TableCell>EAN</TableCell><TableCell>Kategoria</TableCell><TableCell>Status</TableCell><TableCell>Kompletność</TableCell><TableCell>Zmodyfikowano</TableCell></TableRow></TableHead>
-            <TableBody>{products.data.content.map(product => (
-              <TableRow key={product.id} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(`/products/${product.id}`)}>
-                <TableCell>{product.name}</TableCell><TableCell>{product.ean}</TableCell><TableCell>{product.categoryPath}</TableCell><TableCell>{product.status}</TableCell>
-                <TableCell>{product.completeness.populatedRequired}/{product.completeness.totalRequired}</TableCell><TableCell>{new Date(product.updatedAt).toLocaleString()}</TableCell>
+            <TableHead>
+              <TableRow>
+                <TableCell padding="checkbox">
+                  <Checkbox checked={allMatching} onChange={event => { setAllMatching(event.target.checked); if(!event.target.checked) setSelectedIds([]) }} />
+                </TableCell>
+                <TableCell>Nazwa</TableCell>
+                <TableCell>EAN</TableCell>
+                <TableCell>Kategoria</TableCell>
+                <TableCell>Status</TableCell>
+                <TableCell>Kompletność</TableCell>
+                <TableCell>Zmodyfikowano</TableCell>
               </TableRow>
-            ))}</TableBody>
+            </TableHead>
+            <TableBody>
+              {products.data.content.map(product => (
+                <TableRow key={product.id} hover sx={{ cursor: 'pointer' }} onClick={() => navigate(`/products/${product.id}`)}>
+                  <TableCell padding="checkbox">
+                    <Checkbox checked={selectedIds.includes(product.id)} onChange={event => {
+                      const checked = event.target.checked
+                      setSelectedIds(current => checked ? [...current, product.id] : current.filter(id => id !== product.id))
+                    }} />
+                  </TableCell>
+                  <TableCell>{product.name}</TableCell>
+                  <TableCell>{product.ean}</TableCell>
+                  <TableCell>{product.categoryPath}</TableCell>
+                  <TableCell>{product.status}</TableCell>
+                  <TableCell>{product.completeness.populatedRequired}/{product.completeness.totalRequired}</TableCell>
+                  <TableCell>{new Date(product.updatedAt).toLocaleString()}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
           </Table>
           <Pagination count={products.data.totalPages} page={page + 1} onChange={(_, nextPage) => updateParam('page', String(nextPage - 1))} />
         </>
       )}
+      {bulkResult && <Alert severity="info">{bulkResult}</Alert>}
+      <Dialog open={bulkOpen} onClose={() => setBulkOpen(false)} fullWidth maxWidth="sm">
+        <DialogTitle>Masowa aktualizacja</DialogTitle>
+        <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 2 }}>
+          <TextField label="Kod atrybutu" value={attributeCode} onChange={event => setAttributeCode(event.target.value)} />
+          <TextField label="Wartość słownikowa ID" type="number" value={dictionaryValueId} onChange={event => setDictionaryValueId(event.target.value)} />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setBulkOpen(false)}>Anuluj</Button>
+          <Button variant="contained" onClick={async () => {
+            try {
+              const result = await bulkUpdate({
+                productIds: allMatching ? [] : selectedIds,
+                allMatching,
+                name: searchParams.get('name') || undefined,
+                ean: searchParams.get('ean') || undefined,
+                categoryId: searchParams.get('categoryId') ? Number(searchParams.get('categoryId')) : undefined,
+                status: searchParams.get('status') as 'DRAFT' | 'ACTIVE' | undefined,
+                dictionaryValueId: searchParams.get('dictionaryValueId') ? Number(searchParams.get('dictionaryValueId')) : undefined,
+                attributeCode,
+                dictionaryValueIdToSet: Number(dictionaryValueId),
+              })
+              setBulkResult(`Zaktualizowano: ${result.successful}; pominięto: ${result.skipped}; błędy: ${result.failed}`)
+              setBulkOpen(false)
+              await products.refetch()
+            } catch (reason) {
+              setBulkResult(reason instanceof Error ? reason.message : 'Błąd masowej aktualizacji')
+            }
+          }}>Uruchom</Button>
+        </DialogActions>
+      </Dialog>
     </Stack>
   )
 }
