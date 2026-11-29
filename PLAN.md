@@ -2,6 +2,31 @@
 
 This plan prioritizes a working, maintainable end-to-end application and preservation of the ACTIVE-product invariant. Items marked **Proposal** are architectural options, not finalized decisions. The assignment is time-bounded, so some data-volume and UX requirements may require a focused implementation or documented simplification.
 
+## Final implementation status — 2026-11-29
+
+Verified commits:
+- `78a09de` — chore: bootstrap fullstack application
+- `b4b6a09` — feat: implement core product backend
+- `2c62b70` — feat: implement product catalog frontend
+
+Verified:
+- Frontend production build and lint.
+- Backend Maven package with tests skipped.
+- Docker Compose configuration syntax.
+
+Not verified conclusively:
+- Full Testcontainers suite.
+- Complete Docker Compose runtime smoke test.
+- Bulk attribute updates.
+- 200,000-product generator.
+
+Remaining requirements:
+- Bulk manual and filter-based updates.
+- Dictionary autocomplete with server-side pagination.
+- Full concurrent edit UI handling.
+- Full-scale data generator and performance measurements.
+- Complete end-to-end tests.
+
 ## Actual progress — Milestone 0 bootstrap
 
 Completed on 2026-11-29:

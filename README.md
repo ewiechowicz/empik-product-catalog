@@ -84,14 +84,30 @@ docker compose down
 
 Use `docker compose down -v` only when intentionally deleting the persistent MySQL volume.
 
-## Architecture decisions
+## Verified implementation status
 
-- MySQL 8.4 is the database and named volume `mysql-data` provides persistence.
-- Flyway validates and applies migrations on backend startup.
-- Spring Data JPA with Hibernate is configured with `ddl-auto=validate` to keep schema changes explicit.
-- Nginx serves the built frontend and proxies `/api` to the backend container.
-- Backend and frontend use Docker health/startup dependencies; the database health check gates backend startup.
+- Backend domain model, Flyway migrations, category inheritance, product CRUD, completeness, ACTIVE validation and optimistic locking are implemented.
+- Frontend product list, URL-backed filters and pagination, details and create/edit forms are implemented.
+- Category changes remove attribute values that are no longer applicable.
+- Authentication and authorization are out of scope.
+- Bulk attribute updates and the 200,000-product generator are not implemented in the delivered state.
 
-## Scope
+## Verification status
 
-Authentication, authorization and product domain functionality are intentionally not implemented in this milestone.
+- Frontend production build: passed.
+- Frontend lint: passed with one React set-state-in-effect warning.
+- Backend Maven package with tests skipped: passed.
+- Docker Compose configuration syntax: passed.
+- Full Testcontainers suite and complete Docker runtime smoke test were not conclusively completed within the time-bounded verification window.
+
+## Architectural decisions and trade-offs
+
+- Offset pagination is used for the initial implementation; keyset pagination can replace it for very large datasets.
+- Category inheritance is resolved dynamically along the parent chain.
+- Category changes remove obsolete attribute values to preserve the ACTIVE invariant without stale values.
+- Typed values use type-specific columns and backend validation.
+- Optimistic locking uses JPA `@Version`; stale updates return HTTP 409.
+
+## AI usage
+
+AI assistance was used for project scaffolding, migrations, backend implementation and React UI implementation. Corrections were required for MySQL key length, JPA mapping, category lazy loading, strict TypeScript/MUI types and infrastructure retries. No unverified test or build result is represented as passed.
