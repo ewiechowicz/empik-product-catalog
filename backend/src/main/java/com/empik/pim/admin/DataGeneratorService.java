@@ -175,20 +175,28 @@ public class DataGeneratorService {
         for (Map.Entry<Integer,Long> entry : categoryIds.entrySet()) {
             int categoryIndex = entry.getKey();
             long categoryId = entry.getValue();
-            int commonCount = Math.min(20, attributes.size());
-            for (int i=0;i<commonCount;i++) {
-                AttributeRow attribute=attributes.get(i); if(attribute!=null) batch.add(new Object[]{categoryId,attribute.id()});
-            }
-            int extra = categoryIndex % 20;
-            for (int i=0;i<10;i++) {
-                AttributeRow attribute=attributes.get((commonCount+extra+i)%attributes.size());
-                if(attribute!=null) batch.add(new Object[]{categoryId,attribute.id()});
+            for (int index : categoryAttributeIndices(categoryIndex, attributes.size())) {
+                batch.add(new Object[]{categoryId, attributes.get(index).id()});
             }
             if(batch.size()>=DB_BATCH_SIZE) {
                 jdbc.batchUpdate("INSERT IGNORE INTO category_attributes(category_id,attribute_id) VALUES (?,?)",batch,DB_BATCH_SIZE,(ps,row)->{ps.setLong(1,(Long)row[0]);ps.setLong(2,(Long)row[1]);}); batch.clear();
             }
         }
         if(!batch.isEmpty()) jdbc.batchUpdate("INSERT IGNORE INTO category_attributes(category_id,attribute_id) VALUES (?,?)",batch,DB_BATCH_SIZE,(ps,row)->{ps.setLong(1,(Long)row[0]);ps.setLong(2,(Long)row[1]);});
+    }
+
+    static List<Integer> categoryAttributeIndices(int categoryIndex, int attributeCount) {
+        int common = Math.min(20, attributeCount);
+        int remaining = attributeCount - common;
+        int local = Math.min(10, (remaining + 1) / 2);
+        List<Integer> indices = new ArrayList<>(common + local);
+        for (int index = 0; index < common; index++) {
+            indices.add(index);
+        }
+        for (int offset = 0; offset < local; offset++) {
+            indices.add(common + (categoryIndex * local + offset) % remaining);
+        }
+        return indices;
     }
 
     private void generateProducts(int count, Map<Integer,Long> categoryIds, Random random) {

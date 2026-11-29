@@ -95,6 +95,61 @@ Use `docker compose down -v` only when intentionally deleting the persistent MyS
 - Docker Compose configuration syntax: passed.
 - The complete Docker Compose smoke test, browser end-to-end tests and full-scale performance measurements remain pending.
 
+## Generator scalability verification
+
+Selection is bounded by the inherited attribute pool and includes required
+attributes for ACTIVE products. Up to 20 attributes are common to all
+categories. Local assignments rotate through the remaining definitions. In
+the full profile, each of those 280 definitions is directly assigned to 17
+or 18 categories, before inheritance. Small configurations with fewer than
+20 applicable attributes generate fewer rows per product. The generator
+samples existing IDs from its single generated dictionary. Hikari passes
+`rewriteBatchedStatements=true` to Connector/J for both local and Compose
+datasources, so prepared insert batches use multi-row SQL without a URL override.
+
+### Measured baseline on Intel macOS Monterey
+
+The small profile generated 100 products and 2,000 attribute values in
+6.49 s. The full profile generated 200,000 products, 500 categories at depth
+6, 300 definitions, 50,000 dictionary values and 4,000,000 product attribute
+values in 259.90 s. The full run used JDBC batch rewriting through a temporary
+URL override and the previous attribute distribution, which assigned 49 of
+300 definitions. SQL integrity checks passed before and after bulk updates.
+These are historical measurements, so they do not establish timings for the
+new distribution.
+
+A separate Compose verification of the new configuration generated 500
+products, 50 categories, 100 attribute definitions, 1,000 dictionary values
+and 10,000 product attribute values in 1.344 s. MySQL recorded 21 INSERT
+statements during the run. All 100 definitions were assigned to categories
+and used on products. SQL checks found zero integrity violations. The revised
+full profile was covered by a distribution regression test without rerunning
+the full database benchmark.
+
+On that full dataset, medians of three sequential direct API requests were
+426 ms for the first 20-row page, 1,146 ms for the last page, 744 ms for
+name search, 543 ms for EAN search, 2,658 ms for name with category and status
+filters, 288 ms for a dictionary-value filter, and 54 ms for dictionary
+autocomplete. A single filtered bulk update of 2,780 ACTIVE products took
+224.41 s with zero failures or skips. Docker had 8 vCPUs and 7.75 GiB RAM.
+The allocated Docker disk image grew from 4.01 to 5.78 GiB during verification.
+
+### Synchronous bulk updates
+
+The bulk endpoint runs synchronously in the servlet request and commits one
+product at a time. The backend has no separate execution deadline for this
+handler. Nginx waits up to 600 seconds between reads from the upstream on
+this route, and the browser gives the request 620 seconds. These limits are
+configured allowances. A disconnect or timeout can leave the server running
+and some products already committed. The UI shows indeterminate progress,
+blocks another submission while waiting, and prompts the user to check the
+result after a transport failure.
+
+Large or slow selections can exceed this waiting window and occupy a server
+request thread. A future background job could return an ID immediately and
+expose persisted status, progress and the final outcome through a separate
+endpoint.
+
 ## Architectural decisions and trade-offs
 
 - Offset pagination is used for the initial implementation; keyset pagination can replace it for very large datasets.
@@ -113,3 +168,5 @@ AI assistance was used for project scaffolding, migrations, backend implementati
 GitHub Copilot started the autocomplete component and its form integration. Codex completed the Material UI integration, corrected form state to preserve dictionary cardinality and labels, added server-side conflict handling and added focused verification.
 
 Codex diagnosed the Hibernate write order, corrected the replacement transaction, and added MySQL regression coverage for dictionary edits and rollback.
+
+Codex implemented JDBC batch configuration, category attribute distribution and bulk timeout handling, and verified the changes with regression checks.

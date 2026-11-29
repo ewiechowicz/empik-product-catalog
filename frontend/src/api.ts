@@ -66,6 +66,15 @@ export interface DictionaryValue {
   value: string;
 }
 
+class HttpError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {
     headers: { "Content-Type": "application/json", ...init?.headers },
@@ -77,7 +86,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
       const body = await response.json();
       message = body.message || body.error || message;
     } catch {}
-    throw new Error(message);
+    throw new HttpError(message, response.status);
   }
   if (response.status === 204) return undefined as T;
   return response.json();
@@ -153,9 +162,20 @@ export interface BulkUpdateResult {
   failed: number;
   failedProductIds: number[];
 }
-export function bulkUpdate(body: BulkUpdateRequest) {
-  return request<BulkUpdateResult>("/api/products/bulk/attribute", {
-    method: "POST",
-    body: JSON.stringify(body),
-  });
+export async function bulkUpdate(body: BulkUpdateRequest) {
+  // Allow Nginx to return its timeout response before aborting the browser request.
+  const signal = AbortSignal.timeout(620_000);
+  try {
+    return await request<BulkUpdateResult>("/api/products/bulk/attribute", {
+      method: "POST",
+      body: JSON.stringify(body),
+      signal,
+    });
+  } catch (reason) {
+    if (signal.aborted || reason instanceof TypeError
+      || (reason instanceof HttpError && reason.status >= 500)) {
+      throw new Error("Nie udało się potwierdzić wyniku aktualizacji. Część zmian mogła zostać zapisana. Sprawdź produkty przed ponowieniem.");
+    }
+    throw reason;
+  }
 }

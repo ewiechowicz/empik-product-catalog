@@ -14,6 +14,7 @@ interface Props {
   value: DictionaryValue[];
   required?: boolean;
   allowCreate?: boolean;
+  disabled?: boolean;
   label: string;
   onChange: (values: DictionaryValue[]) => void;
 }
@@ -26,6 +27,7 @@ export default function DictionaryAutocomplete({
   value,
   required,
   allowCreate = false,
+  disabled = false,
   label,
   onChange,
 }: Props) {
@@ -88,7 +90,7 @@ export default function DictionaryAutocomplete({
         setOpen(false);
         setInput(null);
       }}
-      disabled={create.isPending}
+      disabled={disabled || create.isPending}
       options={options}
       value={multiple ? value : (value[0] ?? null)}
       inputValue={input ?? (multiple ? "" : value[0]?.value ?? "")}

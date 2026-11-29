@@ -67,3 +67,26 @@ test("product updates preserve multiple values and bulk updates distinguish filt
   assert.equal(bulkRequest.dictionaryValueId, 42);
   assert.equal(bulkRequest.dictionaryValueIdToSet, 43);
 });
+
+test("bulk updates wait longer than the proxy and report uncertainty without retrying", async (context) => {
+  const controller = new AbortController();
+  const timeout = context.mock.method(AbortSignal, "timeout", () => controller.signal);
+  const fetch = mockFetch(context, {}, 504);
+  const request = { allMatching: true, attributeCode: "color", dictionaryValueIdToSet: 43 };
+
+  await assert.rejects(bulkUpdate(request), /Część zmian mogła zostać zapisana/);
+  assert.deepEqual(timeout.mock.calls[0].arguments, [620_000]);
+  assert.equal(fetch.mock.calls[0].arguments[1].signal, controller.signal);
+  assert.equal(fetch.mock.callCount(), 1);
+
+  fetch.mock.mockImplementation(async () => {
+    controller.abort(new DOMException("Timed out", "TimeoutError"));
+    throw controller.signal.reason;
+  });
+  await assert.rejects(bulkUpdate(request), /Część zmian mogła zostać zapisana/);
+  assert.equal(fetch.mock.callCount(), 2);
+
+  timeout.mock.mockImplementation(() => new AbortController().signal);
+  fetch.mock.mockImplementation(async () => Response.json({ message: "Unknown attribute" }, { status: 400 }));
+  await assert.rejects(bulkUpdate(request), /Unknown attribute/);
+});

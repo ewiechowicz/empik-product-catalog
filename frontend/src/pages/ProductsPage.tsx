@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -11,6 +11,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  LinearProgress,
   MenuItem,
   Pagination,
   Stack,
@@ -83,6 +84,7 @@ export default function ProductsPage() {
   const [attributeCode, setAttributeCode] = useState("");
   const [bulkValue, setBulkValue] = useState<DictionaryValue[]>([]);
   const [bulkPending, setBulkPending] = useState(false);
+  const bulkInFlight = useRef(false);
   const [bulkError, setBulkError] = useState("");
   const dictionaryAttributes = useQuery({
     queryKey: ["dictionary-attributes"],
@@ -333,6 +335,7 @@ export default function ProductsPage() {
           sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 2 }}
         >
           {bulkError && <Alert severity="error">{bulkError}</Alert>}
+          {bulkPending && <LinearProgress aria-label="Trwa masowa aktualizacja" />}
           <TextField
             select
             label="Atrybut słownikowy"
@@ -351,6 +354,7 @@ export default function ProductsPage() {
               key={bulkDictionary.code}
               dictionaryId={bulkDictionary.dictionaryId}
               label="Wartość słownikowa"
+              disabled={bulkPending}
               value={bulkValue}
               onChange={setBulkValue}
             />
@@ -362,6 +366,8 @@ export default function ProductsPage() {
             variant="contained"
             disabled={bulkPending || !bulkDictionary || bulkValue.length === 0}
             onClick={async () => {
+              if (bulkInFlight.current) return;
+              bulkInFlight.current = true;
               setBulkPending(true);
               setBulkError("");
               try {
@@ -395,11 +401,12 @@ export default function ProductsPage() {
                     : "Błąd masowej aktualizacji",
                 );
               } finally {
+                bulkInFlight.current = false;
                 setBulkPending(false);
               }
             }}
           >
-            Uruchom
+            {bulkPending ? "Aktualizowanie…" : "Uruchom"}
           </Button>
         </DialogActions>
       </Dialog>
