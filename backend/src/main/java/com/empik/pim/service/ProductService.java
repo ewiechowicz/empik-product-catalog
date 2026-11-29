@@ -92,6 +92,8 @@ public class ProductService {
         Category category=categories.findById(request.categoryId()).orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND,"Category not found"));
         product.setEan(request.ean().trim()); product.setName(request.name().trim()); product.setCategory(category);
         try { product.setStatus(Product.Status.valueOf(request.status())); } catch (Exception ex) { throw new BusinessException(HttpStatus.BAD_REQUEST,"Invalid product status"); }
+        // Updating the inverse attribute collection alone does not advance the product version.
+        product.markUpdated();
         if (!product.getAttributeValues().isEmpty()) {
             product.getAttributeValues().clear();
             // Delete orphaned rows before inserting replacements that may reuse their unique keys.

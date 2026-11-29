@@ -1,6 +1,7 @@
 package com.empik.pim.domain;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -29,7 +30,7 @@ public class Product {
     @Enumerated(EnumType.STRING) private Status status;
     @Version private long version;
     @Column(name="created_at", insertable=false, updatable=false) private Instant createdAt;
-    @Column(name="updated_at", insertable=false, updatable=false) private Instant updatedAt;
+    @Column(name="updated_at", insertable=false) private Instant updatedAt;
     @OneToMany(mappedBy="product", cascade=CascadeType.ALL, orphanRemoval=true) private List<ProductAttributeValue> attributeValues=new ArrayList<>();
 
     public Long getId(){return id;} public String getEan(){return ean;} public void setEan(String ean){this.ean=ean;}
@@ -37,5 +38,9 @@ public class Product {
     public Category getCategory(){return category;} public void setCategory(Category category){this.category=category;}
     public Status getStatus(){return status;} public void setStatus(Status status){this.status=status;}
     public long getVersion(){return version;} public Instant getUpdatedAt(){return updatedAt;}
+    public void markUpdated() {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        updatedAt = updatedAt == null || now.isAfter(updatedAt) ? now : updatedAt.plus(1, ChronoUnit.MICROS);
+    }
     public List<ProductAttributeValue> getAttributeValues(){return attributeValues;}
 }

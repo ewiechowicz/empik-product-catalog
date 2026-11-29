@@ -9,9 +9,10 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.empik.pim.api.BusinessException;
 import com.empik.pim.api.BulkDtos.BulkUpdateRequest;
@@ -32,19 +33,22 @@ public class BulkUpdateService {
     private final AttributeDefinitionRepository attributes;
     private final CategoryRepository categories;
     private final ProductService productService;
+    private final TransactionTemplate productTransaction;
 
     public BulkUpdateService(ProductRepository products, AttributeDefinitionRepository attributes,
-                             CategoryRepository categories, ProductService productService) {
+                             CategoryRepository categories, ProductService productService,
+                             PlatformTransactionManager transactionManager) {
         this.products = products;
         this.attributes = attributes;
         this.categories = categories;
         this.productService = productService;
+        this.productTransaction = new TransactionTemplate(transactionManager);
+        this.productTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
-    @Transactional
     public BulkUpdateResult update(BulkUpdateRequest request) {
-        var attribute = attributes.findByCode(request.attributeCode())
-                .orElseThrow(() -> new BusinessException(HttpStatus.BAD_REQUEST, "Unknown attribute: " + request.attributeCode()));
+        Long attributeId = attributes.findByCode(request.attributeCode())
+                .orElseThrow(() -> new BusinessException(HttpStatus.BAD_REQUEST, "Unknown attribute: " + request.attributeCode())).getId();
 
         List<Long> selectedIds;
         if (request.allMatching()) {
@@ -67,38 +71,12 @@ public class BulkUpdateService {
 
             for (Long id : batch) {
                 try {
-                    Product product = products.findById(id).orElse(null);
-                    if (product == null) {
+                    if (Boolean.TRUE.equals(productTransaction.execute(status -> updateProduct(id, attributeId, request)))) {
+                        successful++;
+                    } else {
                         skipped++;
-                        continue;
                     }
-
-                    boolean applicable = productService.effectiveAttributes(product.getCategory()).stream()
-                            .anyMatch(a -> a.getId().equals(attribute.getId()));
-                    if (!applicable) {
-                        skipped++;
-                        continue;
-                    }
-
-                    List<AttributeValueRequest> values = new ArrayList<>();
-                    product.getAttributeValues().forEach(existing -> {
-                        if (!existing.getAttribute().getId().equals(attribute.getId())) {
-                            values.add(new AttributeValueRequest(existing.getAttribute().getCode(),
-                                    existing.getTextValue(), existing.getNumberValue(), existing.getBooleanValue(),
-                                    existing.getDictionaryValue() == null ? null : existing.getDictionaryValue().getId()));
-                        }
-                    });
-                    values.add(new AttributeValueRequest(attribute.getCode(), request.textValue(),
-                            request.numberValue(), request.booleanValue(), request.dictionaryValueIdToSet()));
-
-                    ProductRequest update = new ProductRequest(product.getEan(), product.getName(),
-                            product.getCategory().getId(), product.getStatus().name(), product.getVersion(), values);
-                    productService.update(id, update);
-                    successful++;
-                } catch (ObjectOptimisticLockingFailureException ex) {
-                    failed++;
-                    failedIds.add(id);
-                } catch (Exception ex) {
+                } catch (RuntimeException ex) {
                     failed++;
                     failedIds.add(id);
                 }
@@ -106,6 +84,28 @@ public class BulkUpdateService {
         }
 
         return new BulkUpdateResult(successful, skipped, failed, failedIds);
+    }
+
+    private boolean updateProduct(Long id, Long attributeId, BulkUpdateRequest request) {
+        Product product = products.findById(id).orElse(null);
+        if (product == null || productService.effectiveAttributes(product.getCategory()).stream()
+                .noneMatch(attribute -> attribute.getId().equals(attributeId))) {
+            return false;
+        }
+
+        List<AttributeValueRequest> values = new ArrayList<>();
+        for (var existing : product.getAttributeValues()) {
+            if (!existing.getAttribute().getId().equals(attributeId)) {
+                values.add(new AttributeValueRequest(existing.getAttribute().getCode(),
+                        existing.getTextValue(), existing.getNumberValue(), existing.getBooleanValue(),
+                        existing.getDictionaryValue() == null ? null : existing.getDictionaryValue().getId()));
+            }
+        }
+        values.add(new AttributeValueRequest(request.attributeCode(), request.textValue(),
+                request.numberValue(), request.booleanValue(), request.dictionaryValueIdToSet()));
+        productService.update(id, new ProductRequest(product.getEan(), product.getName(),
+                product.getCategory().getId(), product.getStatus().name(), product.getVersion(), values));
+        return true;
     }
 
     private List<Long> matchingIds(BulkUpdateRequest request) {

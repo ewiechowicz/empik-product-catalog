@@ -12,6 +12,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 
 import com.empik.pim.api.BusinessException;
+import com.empik.pim.api.BulkDtos.BulkUpdateRequest;
 import com.empik.pim.api.CategoryController;
 import com.empik.pim.api.DictionaryController;
 import com.empik.pim.api.Dtos.AttributeValueRequest;
@@ -21,11 +22,13 @@ import com.empik.pim.api.Dtos.ProductResponse;
 import com.empik.pim.api.Dtos.DictionaryValueRequest;
 import com.empik.pim.repository.DictionaryValueRepository;
 import com.empik.pim.service.ProductService;
+import com.empik.pim.service.BulkUpdateService;
 
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
 class ProductDomainIntegrationTests {
     @Autowired ProductService productService;
+    @Autowired BulkUpdateService bulkUpdateService;
     @Autowired CategoryController categoryController;
     @Autowired DictionaryController dictionaryController;
     @Autowired DictionaryValueRepository dictionaryValues;
@@ -103,6 +106,43 @@ class ProductDomainIntegrationTests {
                 new ProductRequest(created.ean(), "Rejected name", 3L, "ACTIVE", updated.version(), List.of())));
         assertEquals(HttpStatus.BAD_REQUEST, rejected.status());
         assertEquals(saved, productService.get(created.id()));
+    }
+
+    @Test
+    void attributeOnlyUpdateAdvancesVersion() {
+        ProductResponse created = productService.create(draft("5900000000101"));
+        ProductRequest replacement = new ProductRequest(created.ean(), created.name(), 3L, "DRAFT",
+                created.version(), List.of(new AttributeValueRequest("screen_size", null, BigDecimal.TEN, null, null)));
+        ProductResponse updated = productService.update(created.id(), replacement);
+
+        assertTrue(updated.version() > created.version());
+        assertEquals(updated.version(), productService.get(created.id()).version());
+        BusinessException rejected = assertThrows(BusinessException.class,
+                () -> productService.update(created.id(), replacement));
+        assertEquals(HttpStatus.CONFLICT, rejected.status());
+    }
+
+    @Test
+    void rejectedBulkUpdateReportsFailedProductsAndPreservesRequiredValues() {
+        var values = List.of(new AttributeValueRequest("brand", null, null, null, 1L));
+        ProductResponse first = productService.create(new ProductRequest("5900000000102",
+                "Bulk active first", 3L, "ACTIVE", null, values));
+        ProductResponse second = productService.create(new ProductRequest("5900000000103",
+                "Bulk active second", 3L, "ACTIVE", null, values));
+
+        var result = bulkUpdateService.update(new BulkUpdateRequest(List.of(first.id(), second.id()),
+                false, null, null, null, null, null, "brand", null, null, null, null));
+
+        assertEquals(0, result.successful());
+        assertEquals(0, result.skipped());
+        assertEquals(2, result.failed());
+        assertTrue(result.failedProductIds().containsAll(List.of(first.id(), second.id())));
+        for (ProductResponse product : List.of(first, second)) {
+            ProductResponse saved = productService.get(product.id());
+            assertEquals(product.version(), saved.version());
+            assertEquals("ACTIVE", saved.status());
+            assertEquals(product.attributeValues(), saved.attributeValues());
+        }
     }
 
     @Test
