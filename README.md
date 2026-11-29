@@ -2,16 +2,6 @@
 
 Product Information Management (PIM) application for an e-commerce catalog.
 
-## Current status
-
-Milestone 0 — verified application skeleton.
-
-- Java 21 / Spring Boot / Maven Wrapper
-- React / TypeScript / Vite
-- Material UI, TanStack Query and React Router
-- MySQL 8.4 with Flyway
-- Docker Compose for MySQL, backend and frontend
-
 ## Prerequisites
 
 - Docker Desktop
@@ -72,6 +62,7 @@ npm install
 npm run dev
 npm run build
 npm run lint
+node --test tests/dictionary-api.test.mjs
 ```
 
 The Vite development server proxies `/api` to `http://localhost:8080`.
@@ -90,19 +81,25 @@ Use `docker compose down -v` only when intentionally deleting the persistent MyS
 - Frontend product list, URL-backed filters and pagination, details and create/edit forms are implemented.
 - Category changes remove attribute values that are no longer applicable.
 - Authentication and authorization are out of scope.
-- Bulk attribute updates and the 200,000-product generator are not implemented in the delivered state.
+- Bulk attribute updates support explicit product selection and all products matching the current filters. The dictionary picker sets one value per bulk operation.
+- A configurable data generator is implemented. Full-scale latency and throughput measurements remain pending.
+- Dictionary fields in product forms support single and multiple selections, label restoration when editing, and inline creation. Product filters keep selected values in the URL and resolve their labels after reload. Bulk operations use the same searchable picker.
 
 ## Verification status
 
-- Frontend production build: passed.
-- Frontend lint: passed with one React set-state-in-effect warning.
+- Dictionary change: frontend production build and lint passed. The build reports a bundle-size advisory.
+- Frontend dictionary API tests: 4 passed using Node.js's built-in test runner with mocked HTTP responses.
+- Backend compilation and 6 focused unit tests passed, including the duplicate-insert conflict branch.
+- The MySQL dictionary integration tests compiled. Their run was interrupted during Testcontainers startup because the local Docker daemon did not respond.
 - Backend Maven package with tests skipped: passed.
 - Docker Compose configuration syntax: passed.
-- Full Testcontainers suite and complete Docker runtime smoke test were not conclusively completed within the time-bounded verification window.
+- The complete Docker Compose smoke test, browser end-to-end tests and full-scale performance measurements remain pending.
 
 ## Architectural decisions and trade-offs
 
 - Offset pagination is used for the initial implementation; keyset pagination can replace it for very large datasets.
+- Dictionary search uses 20-value server pages and a 300 ms debounce. Results use stable ordering by value and ID, with an explicit load-more option that also works from the keyboard. Substring search can scan the selected dictionary, so benchmark it on the generated dataset before choosing a different index or search strategy.
+- Dictionary creation strips surrounding whitespace and uses the MySQL unique key on dictionary ID and value with a case- and accent-insensitive collation. The database resolves concurrent inserts atomically and duplicate creation returns HTTP 409. The search cache is invalidated after the attempt so the existing value can be selected.
 - Category inheritance is resolved dynamically along the parent chain.
 - Category changes remove obsolete attribute values to preserve the ACTIVE invariant without stale values.
 - Typed values use type-specific columns and backend validation.
@@ -111,3 +108,5 @@ Use `docker compose down -v` only when intentionally deleting the persistent MyS
 ## AI usage
 
 AI assistance was used for project scaffolding, migrations, backend implementation and React UI implementation. Corrections were required for MySQL key length, JPA mapping, category lazy loading, strict TypeScript/MUI types and infrastructure retries. No unverified test or build result is represented as passed.
+
+GitHub Copilot started the autocomplete component and its form integration. Codex completed the Material UI integration, corrected form state to preserve dictionary cardinality and labels, added server-side conflict handling and added focused verification.

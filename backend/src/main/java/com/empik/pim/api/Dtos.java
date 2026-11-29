@@ -6,6 +6,7 @@ import java.util.List;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 public final class Dtos {
     private Dtos() {}
@@ -40,7 +41,7 @@ public final class Dtos {
     public record PageResponse<T>(List<T> content, int page, int size, long totalElements,
                                   int totalPages) {}
 
-    public record DictionaryValueRequest(@NotBlank String value) {}
+    public record DictionaryValueRequest(@NotBlank @Size(max = 255) String value) {}
 
     public record DictionaryValueResponse(Long id, String value) {}
 }

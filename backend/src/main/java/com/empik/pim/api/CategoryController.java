@@ -40,6 +40,7 @@ public class CategoryController {
     }
 
     @GetMapping("/{id}/attributes")
+    @Transactional(readOnly = true)
     public List<AttributeResponse> effectiveAttributes(@PathVariable Long id) {
         Category category=categories.findById(id).orElseThrow(() -> new BusinessException(org.springframework.http.HttpStatus.NOT_FOUND,"Category not found"));
         return productService.effectiveAttributes(category).stream().map(this::attribute).toList();

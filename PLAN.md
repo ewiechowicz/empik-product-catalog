@@ -4,28 +4,28 @@ This plan prioritizes a working, maintainable end-to-end application and preserv
 
 ## Final implementation status — 2026-11-29
 
-Verified commits:
+Existing implementation commits:
+
 - `78a09de` — chore: bootstrap fullstack application
 - `b4b6a09` — feat: implement core product backend
 - `2c62b70` — feat: implement product catalog frontend
+- `51f0c70` — docs: finalize project documentation
+- `dbac9ec` — feat: implement bulk attribute updates
+- `68b9906` — feat: implement large-scale data generator
 
-Verified:
-- Frontend production build and lint.
-- Backend Maven package with tests skipped.
-- Docker Compose configuration syntax.
+Completed in the dictionary milestone:
 
-Not verified conclusively:
-- Full Testcontainers suite.
-- Complete Docker Compose runtime smoke test.
-- Bulk attribute updates.
-- 200,000-product generator.
+- Server-side search and paginated results with a 300 ms client debounce.
+- Single and multiple selections in product forms, inline creation, and previously saved labels.
+- Searchable filter and bulk controls, with the filter persisted in the URL.
+- MySQL uniqueness and HTTP 409 for duplicate creates, including concurrent requests.
+- Frontend production build, lint, four focused frontend API tests, and six backend unit tests passed.
 
-Remaining requirements:
-- Bulk manual and filter-based updates.
-- Dictionary autocomplete with server-side pagination.
-- Full concurrent edit UI handling.
-- Full-scale data generator and performance measurements.
-- Complete end-to-end tests.
+Remaining verification and requirements:
+
+- Run the compiled MySQL dictionary integration tests once Docker responds. Complete the Docker Compose smoke test and browser end-to-end tests.
+- Full concurrent product-edit UX, including a guided refresh and retry flow.
+- Full-scale generator run, representative performance measurements, and bulk concurrency verification.
 
 ## Actual progress — Milestone 0 bootstrap
 
@@ -228,7 +228,6 @@ Completed on 2026-11-29:
 - Full audit history for product changes.
 - Fine-grained authentication and authorization.
 - Import/export for CSV or spreadsheet formats.
-- Advanced dictionary autocomplete and server-side dictionary search.
 - Workflow approvals and category-management administration.
 - Keyset pagination and read-optimized projections.
 - Full-text search and external search infrastructure.
