@@ -92,8 +92,11 @@ public class ProductService {
         Category category=categories.findById(request.categoryId()).orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND,"Category not found"));
         product.setEan(request.ean().trim()); product.setName(request.name().trim()); product.setCategory(category);
         try { product.setStatus(Product.Status.valueOf(request.status())); } catch (Exception ex) { throw new BusinessException(HttpStatus.BAD_REQUEST,"Invalid product status"); }
-        Map<Long, AttributeDefinition> effective=effectiveAttributes(category).stream().collect(java.util.stream.Collectors.toMap(AttributeDefinition::getId,a->a,(a,b)->a,LinkedHashMap::new));
-        product.getAttributeValues().removeIf(value -> !effective.containsKey(value.getAttribute().getId()));
+        if (!product.getAttributeValues().isEmpty()) {
+            product.getAttributeValues().clear();
+            // Delete orphaned rows before inserting replacements that may reuse their unique keys.
+            products.flush();
+        }
         applyValues(product, request.attributeValues()==null ? List.of() : request.attributeValues());
         validateActiveInvariant(product);
         products.saveAndFlush(product);
@@ -139,7 +142,6 @@ public class ProductService {
 
     private void applyValues(Product product, List<AttributeValueRequest> requests) {
         Map<Long, AttributeDefinition> effective=effectiveAttributes(product.getCategory()).stream().collect(java.util.stream.Collectors.toMap(AttributeDefinition::getId,a->a,(a,b)->a,LinkedHashMap::new));
-        product.getAttributeValues().clear();
         Map<Long,Integer> counts=new LinkedHashMap<>();
         for (AttributeValueRequest request:requests) {
             AttributeDefinition attribute=attributes.findByCode(request.attributeCode()).orElseThrow(() -> new BusinessException(HttpStatus.BAD_REQUEST,"Unknown attribute: "+request.attributeCode()));

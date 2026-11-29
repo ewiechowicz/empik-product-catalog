@@ -9,28 +9,26 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
 
 import com.empik.pim.api.BusinessException;
+import com.empik.pim.api.CategoryController;
+import com.empik.pim.api.DictionaryController;
 import com.empik.pim.api.Dtos.AttributeValueRequest;
 import com.empik.pim.api.Dtos.PageResponse;
 import com.empik.pim.api.Dtos.ProductRequest;
 import com.empik.pim.api.Dtos.ProductResponse;
-import com.empik.pim.domain.AttributeDefinition;
-import com.empik.pim.domain.Category;
-import com.empik.pim.repository.AttributeDefinitionRepository;
-import com.empik.pim.repository.CategoryRepository;
+import com.empik.pim.api.Dtos.DictionaryValueRequest;
 import com.empik.pim.repository.DictionaryValueRepository;
-import com.empik.pim.repository.ProductRepository;
 import com.empik.pim.service.ProductService;
 
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest
 class ProductDomainIntegrationTests {
     @Autowired ProductService productService;
-    @Autowired CategoryRepository categories;
-    @Autowired AttributeDefinitionRepository attributes;
+    @Autowired CategoryController categoryController;
+    @Autowired DictionaryController dictionaryController;
     @Autowired DictionaryValueRepository dictionaryValues;
-    @Autowired ProductRepository products;
 
     private ProductRequest draft(String ean) {
         return new ProductRequest(ean, "Test laptop", 3L, "DRAFT", null,
@@ -39,9 +37,8 @@ class ProductDomainIntegrationTests {
 
     @Test
     void inheritedRequiredAttributeMakesActiveProductRequireBrand() {
-        Category laptop = categories.findById(3L).orElseThrow();
-        List<AttributeDefinition> effective = productService.effectiveAttributes(laptop);
-        assertTrue(effective.stream().anyMatch(a -> a.getCode().equals("brand") && a.isRequired()));
+        assertTrue(categoryController.effectiveAttributes(3L).stream()
+                .anyMatch(a -> a.code().equals("brand") && a.required()));
 
         ProductRequest missingBrand = new ProductRequest("5900000000091", "Laptop", 3L, "ACTIVE", null, List.of());
         assertThrows(BusinessException.class, () -> productService.create(missingBrand));
@@ -83,9 +80,29 @@ class ProductDomainIntegrationTests {
         productService.update(created.id(), new ProductRequest(created.ean(), "First update", 3L, "DRAFT", created.version(),
                 List.of(new AttributeValueRequest("brand", null, null, null, 1L))));
 
-        assertThrows(BusinessException.class, () -> productService.update(created.id(),
+        BusinessException conflict = assertThrows(BusinessException.class, () -> productService.update(created.id(),
                 new ProductRequest(created.ean(), "Stale update", 3L, "DRAFT", created.version(),
                         List.of(new AttributeValueRequest("brand", null, null, null, 1L)))));
+        assertEquals(HttpStatus.CONFLICT, conflict.status());
+    }
+
+    @Test
+    void dictionaryReplacementPersistsAndInvalidActiveEditRollsBack() {
+        long replacementId = dictionaryController.create(1L, new DictionaryValueRequest("Replacement brand")).id();
+        ProductResponse created = productService.create(draft("5900000000099"));
+        ProductResponse updated = productService.update(created.id(),
+                new ProductRequest(created.ean(), created.name(), 3L, "ACTIVE", created.version(),
+                        List.of(new AttributeValueRequest("brand", null, null, null, replacementId))));
+
+        ProductResponse saved = productService.get(created.id());
+        assertEquals("ACTIVE", saved.status());
+        assertEquals(1, saved.attributeValues().size());
+        assertEquals(replacementId, saved.attributeValues().getFirst().dictionaryValueId());
+
+        BusinessException rejected = assertThrows(BusinessException.class, () -> productService.update(created.id(),
+                new ProductRequest(created.ean(), "Rejected name", 3L, "ACTIVE", updated.version(), List.of())));
+        assertEquals(HttpStatus.BAD_REQUEST, rejected.status());
+        assertEquals(saved, productService.get(created.id()));
     }
 
     @Test

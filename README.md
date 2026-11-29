@@ -102,6 +102,7 @@ Use `docker compose down -v` only when intentionally deleting the persistent MyS
 - Dictionary creation strips surrounding whitespace and uses the MySQL unique key on dictionary ID and value with a case- and accent-insensitive collation. The database resolves concurrent inserts atomically and duplicate creation returns HTTP 409. The search cache is invalidated after the attempt so the existing value can be selected.
 - Category inheritance is resolved dynamically along the parent chain.
 - Category changes remove obsolete attribute values to preserve the ACTIVE invariant without stale values.
+- Product edits flush attribute deletions before inserting replacements so retained values can reuse their unique keys. Both operations run in one transaction and roll back together if validation fails. This keeps full replacement semantics with an extra flush for products that already have values.
 - Typed values use type-specific columns and backend validation.
 - Optimistic locking uses JPA `@Version`; stale updates return HTTP 409.
 
@@ -110,3 +111,5 @@ Use `docker compose down -v` only when intentionally deleting the persistent MyS
 AI assistance was used for project scaffolding, migrations, backend implementation and React UI implementation. Corrections were required for MySQL key length, JPA mapping, category lazy loading, strict TypeScript/MUI types and infrastructure retries. No unverified test or build result is represented as passed.
 
 GitHub Copilot started the autocomplete component and its form integration. Codex completed the Material UI integration, corrected form state to preserve dictionary cardinality and labels, added server-side conflict handling and added focused verification.
+
+Codex diagnosed the Hibernate write order, corrected the replacement transaction, and added MySQL regression coverage for dictionary edits and rollback.
