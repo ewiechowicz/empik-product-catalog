@@ -1,0 +1,274 @@
+package com.empik.pim.admin;
+
+import java.math.BigDecimal;
+import java.sql.PreparedStatement;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+
+@Service
+public class DataGeneratorService {
+    private static final Logger log = LoggerFactory.getLogger(DataGeneratorService.class);
+    private static final int DB_BATCH_SIZE = 1000;
+
+    private final JdbcTemplate jdbc;
+
+    public DataGeneratorService(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public record GenerationResult(String profile, int categoryCount, int attributeCount,
+                                   int dictionaryValueCount, int productCount,
+                                   int valuesPerProduct, long attributeValueCount,
+                                   long seed, long elapsedMillis) {}
+
+    public GenerationResult generate(String profile, int productCount,
+                                     int categoryCount, int attributeCount,
+                                     int dictionaryValueCount, int valuesPerProduct,
+                                     long seed) {
+        boolean full = "full".equalsIgnoreCase(profile);
+        if (full) {
+            productCount = 200_000;
+            categoryCount = 500;
+            attributeCount = 300;
+            dictionaryValueCount = 50_000;
+            valuesPerProduct = 20;
+        } else {
+            productCount = Math.max(1, productCount);
+            categoryCount = Math.max(1, Math.min(categoryCount, 100));
+            attributeCount = Math.max(1, Math.min(attributeCount, 100));
+            dictionaryValueCount = Math.max(1, dictionaryValueCount);
+            valuesPerProduct = Math.max(1, Math.min(valuesPerProduct, 20));
+        }
+
+        long started = System.currentTimeMillis();
+        Random random = new Random(seed);
+
+        resetDomain();
+        generateDictionary(dictionaryValueCount);
+        Map<Integer, Long> categoryIds = generateCategories(categoryCount);
+        Map<Integer, AttributeRow> attributeIds = generateAttributes(attributeCount);
+        generateCategoryAttributes(categoryIds, attributeIds);
+        generateProducts(productCount, categoryIds, random);
+        long pavCount = generateAttributeValues(productCount, valuesPerProduct, random);
+
+        long elapsed = System.currentTimeMillis() - started;
+        log.info("Generated PIM dataset: profile={}, categories={}, attributes={}, dictionaryValues={}, products={}, pav={}, elapsedMs={}",
+                full ? "full" : "small", categoryCount, attributeCount, dictionaryValueCount,
+                productCount, pavCount, elapsed);
+        return new GenerationResult(full ? "full" : "small", categoryCount, attributeCount,
+                dictionaryValueCount, productCount, valuesPerProduct, pavCount, seed, elapsed);
+    }
+
+    private void resetDomain() {
+        jdbc.update("DELETE FROM product_attribute_values");
+        jdbc.update("DELETE FROM products");
+        jdbc.update("DELETE FROM category_attributes");
+        jdbc.update("DELETE FROM attribute_definitions");
+        jdbc.update("DELETE FROM dictionary_values");
+        jdbc.update("DELETE FROM dictionaries");
+        jdbc.update("DELETE FROM categories");
+    }
+
+    private void generateDictionary(int count) {
+        jdbc.update("INSERT INTO dictionaries(code,name) VALUES (?,?)", "generated", "Generated dictionary");
+        Long dictionaryId = jdbc.queryForObject("SELECT id FROM dictionaries WHERE code='generated'", Long.class);
+
+        List<Object[]> batch = new ArrayList<>(DB_BATCH_SIZE);
+        for (int i = 0; i < count; i++) {
+            batch.add(new Object[]{dictionaryId, String.format("VALUE-%06d", i)});
+            if (batch.size() == DB_BATCH_SIZE) {
+                jdbc.batchUpdate("INSERT INTO dictionary_values(dictionary_id,value) VALUES (?,?)", batch,
+                        DB_BATCH_SIZE, (PreparedStatement ps, Object[] row) -> {
+                            ps.setLong(1, (Long) row[0]); ps.setString(2, (String) row[1]);
+                        });
+                batch.clear();
+            }
+        }
+        if (!batch.isEmpty()) {
+            jdbc.batchUpdate("INSERT INTO dictionary_values(dictionary_id,value) VALUES (?,?)", batch,
+                    DB_BATCH_SIZE, (PreparedStatement ps, Object[] row) -> {
+                        ps.setLong(1, (Long) row[0]); ps.setString(2, (String) row[1]);
+                    });
+        }
+    }
+
+    private Map<Integer, Long> generateCategories(int count) {
+        Map<Integer, Long> ids = new HashMap<>();
+        List<Object[]> batch = new ArrayList<>(DB_BATCH_SIZE);
+        for (int i = 0; i < count; i++) {
+            Integer level = i == 0 ? 0 : Math.min(5, i % 6);
+            String name = String.format("Category-%03d", i);
+            Integer parentIndex = i == 0 ? null : i >= 100 ? i - 100 : null;
+            batch.add(new Object[]{parentIndex, name, level});
+        }
+
+        int offset = 0;
+        while (offset < batch.size()) {
+            int end = Math.min(offset + DB_BATCH_SIZE, batch.size());
+            List<Object[]> part = batch.subList(offset, end);
+            jdbc.batchUpdate("INSERT INTO categories(parent_id,name) VALUES ((SELECT id FROM categories c WHERE c.name=?),?)",
+                    part, DB_BATCH_SIZE, (PreparedStatement ps, Object[] row) -> {
+                        // Categories are inserted sequentially by batch position; parent lookup uses Category-xxx name.
+                        Integer parentIndex = (Integer) row[0];
+                        if (parentIndex == null) ps.setObject(1, null);
+                        else ps.setString(1, String.format("Category-%03d", parentIndex));
+                        ps.setString(2, (String) row[1]);
+                    });
+            offset = end;
+        }
+
+        jdbc.query("SELECT id,name FROM categories", rs -> {
+            ids.put(Integer.parseInt(rs.getString("name").substring("Category-".length()).replace("Category-", "")), rs.getLong("id"));
+        });
+        return ids;
+    }
+
+    private record AttributeRow(long id, String code, String type, boolean required, boolean multiValued, Long dictionaryId) {}
+
+    private Map<Integer, AttributeRow> generateAttributes(int count) {
+        Map<Integer, AttributeRow> result = new HashMap<>();
+        Long dictionaryId = jdbc.queryForObject("SELECT id FROM dictionaries WHERE code='generated'", Long.class);
+
+        List<Object[]> batch = new ArrayList<>(DB_BATCH_SIZE);
+        for (int i = 0; i < count; i++) {
+            String code = String.format("attr_%03d", i);
+            String type;
+            if (i == 0) type = "DICTIONARY";
+            else if (i % 4 == 0) type = "TEXT";
+            else if (i % 4 == 1) type = "NUMBER";
+            else if (i % 4 == 2) type = "BOOLEAN";
+            else type = "DICTIONARY";
+            boolean required = i == 0;
+            boolean multi = i > 0 && i % 11 == 0;
+            batch.add(new Object[]{code, "Generated attribute " + i, type, required, multi,
+                    type.equals("DICTIONARY") ? dictionaryId : null});
+        }
+        jdbc.batchUpdate("INSERT INTO attribute_definitions(code,name,attribute_type,required_flag,multi_valued,dictionary_id) VALUES (?,?,?,?,?,?)",
+                batch, DB_BATCH_SIZE, (PreparedStatement ps, Object[] row) -> {
+                    ps.setString(1,(String)row[0]); ps.setString(2,(String)row[1]); ps.setString(3,(String)row[2]);
+                    ps.setBoolean(4,(Boolean)row[3]); ps.setBoolean(5,(Boolean)row[4]);
+                    if (row[5]==null) ps.setObject(6,null); else ps.setLong(6,(Long)row[5]);
+                });
+
+        jdbc.query("SELECT id,code,attribute_type,required_flag,multi_valued,dictionary_id FROM attribute_definitions", rs -> {
+            int index = Integer.parseInt(rs.getString("code").substring(5));
+            result.put(index,new AttributeRow(rs.getLong("id"),rs.getString("code"),rs.getString("attribute_type"),rs.getBoolean("required_flag"),rs.getBoolean("multi_valued"),rs.getObject("dictionary_id") == null ? null : rs.getLong("dictionary_id")));
+        });
+        return result;
+    }
+
+    private void generateCategoryAttributes(Map<Integer,Long> categoryIds, Map<Integer,AttributeRow> attributes) {
+        List<Object[]> batch = new ArrayList<>(DB_BATCH_SIZE);
+        for (Map.Entry<Integer,Long> entry : categoryIds.entrySet()) {
+            int categoryIndex = entry.getKey();
+            long categoryId = entry.getValue();
+            int commonCount = Math.min(20, attributes.size());
+            for (int i=0;i<commonCount;i++) {
+                AttributeRow attribute=attributes.get(i); if(attribute!=null) batch.add(new Object[]{categoryId,attribute.id()});
+            }
+            int extra = categoryIndex % 20;
+            for (int i=0;i<10;i++) {
+                AttributeRow attribute=attributes.get((commonCount+extra+i)%attributes.size());
+                if(attribute!=null) batch.add(new Object[]{categoryId,attribute.id()});
+            }
+            if(batch.size()>=DB_BATCH_SIZE) {
+                jdbc.batchUpdate("INSERT IGNORE INTO category_attributes(category_id,attribute_id) VALUES (?,?)",batch,DB_BATCH_SIZE,(ps,row)->{ps.setLong(1,(Long)row[0]);ps.setLong(2,(Long)row[1]);}); batch.clear();
+            }
+        }
+        if(!batch.isEmpty()) jdbc.batchUpdate("INSERT IGNORE INTO category_attributes(category_id,attribute_id) VALUES (?,?)",batch,DB_BATCH_SIZE,(ps,row)->{ps.setLong(1,(Long)row[0]);ps.setLong(2,(Long)row[1]);});
+    }
+
+    private void generateProducts(int count, Map<Integer,Long> categoryIds, Random random) {
+        List<Object[]> batch = new ArrayList<>(DB_BATCH_SIZE);
+        for(int i=0;i<count;i++) {
+            long categoryId = categoryIds.get(i % categoryIds.size());
+            String status = i % 4 == 0 ? "ACTIVE" : "DRAFT";
+            batch.add(new Object[]{String.format("EAN%015d",i),"Product "+i,categoryId,status});
+            if(batch.size()==DB_BATCH_SIZE) {
+                flushProductBatch(batch); batch.clear();
+            }
+        }
+        if(!batch.isEmpty()) flushProductBatch(batch);
+    }
+
+    private void flushProductBatch(List<Object[]> batch) {
+        jdbc.batchUpdate("INSERT INTO products(ean,name,category_id,status) VALUES (?,?,?,?)",batch,DB_BATCH_SIZE,(ps,row)->{
+            ps.setString(1,(String)row[0]);ps.setString(2,(String)row[1]);ps.setLong(3,(Long)row[2]);ps.setString(4,(String)row[3]);
+        });
+    }
+
+    private long generateAttributeValues(int productCount,int valuesPerProduct,Random random) {
+        long count=0;
+        Long maxId=jdbc.queryForObject("SELECT COALESCE(MAX(id),0) FROM products",Long.class);
+        long lastId=0;
+        while(true) {
+            List<Map<String,Object>> products=jdbc.queryForList("SELECT id,category_id,status FROM products WHERE id>? ORDER BY id LIMIT ?",lastId,DB_BATCH_SIZE);
+            if(products.isEmpty()) break;
+            List<Object[]> pavBatch=new ArrayList<>(DB_BATCH_SIZE*valuesPerProduct);
+            for(Map<String,Object> productRow:products) {
+                long productId=((Number)productRow.get("id")).longValue();
+                long categoryId=((Number)productRow.get("category_id")).longValue();
+                lastId=productId;
+                List<AttributeRow> effective=effectiveAttributes(categoryId);
+                if(effective.isEmpty()) continue;
+                Set<Long> selected=new HashSet<>();
+                for(int i=0;i<valuesPerProduct;i++) {
+                    AttributeRow attr=effective.get((i + random.nextInt(Math.max(1,effective.size()))) % effective.size());
+                    if(!attr.multiValued() && !selected.add(attr.id())) i--;
+                    if(selected.size()>effective.size()) break;
+                    addPav(pavBatch,productId,attr,random);
+                    if(pavBatch.size()>=DB_BATCH_SIZE*10) flushPavBatch(pavBatch); count++;
+                }
+            }
+            if(!pavBatch.isEmpty()) flushPavBatch(pavBatch);
+        }
+        return count;
+    }
+
+    private List<AttributeRow> effectiveAttributes(long categoryId) {
+        List<Long> categoryIds=new ArrayList<>(); long current=categoryId;
+        while(current>0) {
+            categoryIds.add(current);
+            Long parent=jdbc.queryForObject("SELECT parent_id FROM categories WHERE id=?",(rs,row)->rs.getObject(1)==null?null:rs.getLong(1),current);
+            if(parent==null) break; current=parent;
+        }
+        List<AttributeRow> effective=new ArrayList<>(); Set<Long> seen=new HashSet<>();
+        for(Long id:categoryIds) {
+            List<AttributeRow> rows=jdbc.query("SELECT ad.id,ad.code,ad.attribute_type,ad.required_flag,ad.multi_valued,ad.dictionary_id FROM category_attributes ca JOIN attribute_definitions ad ON ad.id=ca.attribute_id WHERE ca.category_id=?",(rs,row)->new AttributeRow(rs.getLong("id"),rs.getString("code"),rs.getString("attribute_type"),rs.getBoolean("required_flag"),rs.getBoolean("multi_valued"),rs.getObject("dictionary_id")==null?null:rs.getLong("dictionary_id")),id);
+            for(AttributeRow row:rows) if(seen.add(row.id())) effective.add(row);
+        }
+        return effective;
+    }
+
+    private void addPav(List<Object[]> batch,long productId,AttributeRow attr,Random random) {
+        if("TEXT".equals(attr.type())) batch.add(new Object[]{productId,attr.id(),"Generated text "+random.nextInt(100000),null,null,null});
+        else if("NUMBER".equals(attr.type())) batch.add(new Object[]{productId,attr.id(),null,BigDecimal.valueOf(random.nextInt(100000)/10.0),null,null});
+        else if("BOOLEAN".equals(attr.type())) batch.add(new Object[]{productId,attr.id(),null,null,random.nextBoolean(),null});
+        else {
+            Long dictionaryValueId=jdbc.queryForObject("SELECT id FROM dictionary_values WHERE dictionary_id=? ORDER BY id LIMIT 1 OFFSET ?",Long.class,attr.dictionaryId(),random.nextInt(50000));
+            batch.add(new Object[]{productId,attr.id(),null,null,null,dictionaryValueId});
+        }
+    }
+
+    private void flushPavBatch(List<Object[]> batch) {
+        jdbc.batchUpdate("INSERT INTO product_attribute_values(product_id,attribute_id,text_value,number_value,boolean_value,dictionary_value_id) VALUES (?,?,?,?,?,?)",batch,DB_BATCH_SIZE,(ps,row)->{
+            ps.setLong(1,(Long)row[0]);ps.setLong(2,(Long)row[1]);
+            if(row[2]==null) ps.setObject(3,null);else ps.setString(3,(String)row[2]);
+            if(row[3]==null) ps.setObject(4,null);else ps.setBigDecimal(4,(BigDecimal)row[3]);
+            if(row[4]==null) ps.setObject(5,null);else ps.setBoolean(5,(Boolean)row[4]);
+            if(row[5]==null) ps.setObject(6,null);else ps.setLong(6,(Long)row[5]);
+        });
+        batch.clear();
+    }
+}
