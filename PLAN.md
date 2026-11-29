@@ -2,6 +2,63 @@
 
 This plan prioritizes a working, maintainable end-to-end application and preservation of the ACTIVE-product invariant. Items marked **Proposal** are architectural options, not finalized decisions. The assignment is time-bounded, so some data-volume and UX requirements may require a focused implementation or documented simplification.
 
+## Final requirements audit
+
+Audited against `ef1147d` and the observed MySQL, Docker Compose and browser runs.
+**Verified** means fully implemented and verified. **Limited** means implemented
+with limitations. **Missing** means not implemented or not delivered.
+
+| Requirement | Status | Implementation and evidence |
+| --- | --- | --- |
+| §1 Employee PIM | Verified | Compose demo covers the catalog workflows. |
+| §2 Category tree and inherited definitions | Verified | Adjacency list with ancestor traversal and inherited API attributes. Tests cover nested categories and generated depth six. |
+| §2 Unique attribute code, name, four types, required and cardinality flags | Verified | Flyway constraints and JPA model. MySQL and domain tests exercise the model. |
+| §2 Dictionary with many allowed values | Verified | 50,000 values in one generated dictionary and paginated search measured. |
+| §2 Product identity, name, category, values, status and modification date | Verified | Domain and listing use these fields. Unique EAN enforced by MySQL and checked through HTTP. |
+| §3 ACTIVE requires all applicable required values, including inherited ones | Verified | Service enforces on creation and edits. Invalid ACTIVE changes roll back. MySQL checks found zero violations after bulk updates. |
+| §4 List columns and calculated completeness | Verified | List API and table expose name, EAN, full path, status, required-value fraction and modification date. |
+| §4 Partial name/EAN, descendant category, status and dictionary-value filters | Verified | HTTP scenarios and full dataset measurements. |
+| §4 Sorting, pagination and shareable URL | Verified | HTTP checks covered name sorting, both directions of modified-date sorting and pagination. Browser checks covered URL restoration. |
+| §5 Inherited dynamic forms and four controls | Verified | Effective attributes load by category. Forms render text, number, checkbox and dictionary autocomplete. |
+| §5 Single and multiple values | Limited | Backend models both. Only the dictionary form has a multi-value editor. |
+| §5 Dictionary selection, inline creation and duplicate prevention | Verified | Browser inline creation and MySQL case/accent-insensitive uniqueness, including concurrent inserts. |
+| §5 Required/type validation and category changes | Verified | Backend validation and category-change regression. README describes removal of inapplicable values. |
+| §5 Concurrent editing | Limited | Versioned UI edits and attribute-only changes return 409 for stale writes. Manual refresh/reapply. API version remains optional. |
+| §6 Individual selection and set a value | Limited | Both selection modes work. UI sets one dictionary value per operation. API accepts other typed payloads. |
+| §6 All matches at large scale | Limited | Selection uses the same filters. 2,780 matches measured through direct API; tens of thousands and prolonged proxy requests remain unverified. |
+| §6 ACTIVE invariant and outcome | Verified | Per-product transactions preserve validation. Response provides counts and failed IDs, and UI displays counts and transport uncertainty. |
+| §7 Target counts, depth and average | Verified | MySQL confirmed 200,000 products, 500 categories, depth six, 300 definitions, 50,000 dictionary values and 4 million product values, exactly 20 per product. |
+| §7 Realistic distribution and performance | Limited | Synthetic distributions and limited type/cardinality diversity. Revised attribute coverage verified by simulation and isolated SQL, with no revised full run. Offset pagination, hierarchy filters and synchronous bulk have measured costs. |
+| §8 Java, React/TypeScript, MySQL, documented stack | Verified | Compose and dependency manifests match the stack. Node.js test runner is the actual frontend runner. |
+| §8 Authentication and authorization | Missing | Explicitly out of scope. |
+| §9 Private link or archive with Git history | Missing | Local repository and history are ready. No submission link or archive has been prepared. |
+| §9 Incremental history, Compose startup, tests and documentation | Verified | Conventional history, clean-tree Compose configuration, current test results, documented trade-offs, omissions, improvements and AI use. |
+| §10 Evaluation conditions | Limited | Scope is documented. Actual candidate preparation and understanding are outside automated verification. |
+
+### Architecture proposals (§11)
+
+| Proposal | Status | Actual implementation |
+| --- | --- | --- |
+| API-first/domain organization | Verified | REST API and domain, repository, service and API packages within one application. |
+| Transactional, optimized bulk writes | Limited | Invariant-checked transactions per product. Synchronous execution limits scale. |
+| Flyway and repeatable demo generation | Verified | Flyway seed and explicit seeded generator. Interrupted generation can leave partial data. |
+| Indexed queries and pagination | Limited | MySQL indexes and offset pagination. Keyset pagination is a future option. |
+| Optimistic locking | Verified | Versioned concurrent edits exercised with HTTP 409 and JPA regression tests. |
+| Router URL state, TanStack Query and Docker Compose | Verified | Present in the implementation, with refresh and Compose smoke checks. |
+
+### Final verification and open work
+
+- Backend 22/22 and frontend 5/5 passed. Frontend lint and build passed.
+- Compose, MySQL, Flyway, API and selected browser workflows were verified. The audit smoke check was read-only and retained 200,000 products.
+- README records measured timings and their dataset/configuration scope.
+- Submission packaging or private repository sharing remains pending. Product
+  follow-ups include asynchronous bulk jobs, richer edit-conflict UX,
+  non-dictionary multi-value controls and further performance verification.
+
+## Historical milestone notes
+
+The sections below retain the original planning and earlier verification snapshots. The final audit above supersedes their pending statuses.
+
 ## Final implementation status — 2026-11-29
 
 Existing implementation commits:
@@ -12,6 +69,7 @@ Existing implementation commits:
 - `51f0c70` — docs: finalize project documentation
 - `dbac9ec` — feat: implement bulk attribute updates
 - `68b9906` — feat: implement large-scale data generator
+- `5cdbb70` — feat: implement searchable dictionary autocomplete
 
 Completed in the dictionary milestone:
 
@@ -26,6 +84,16 @@ Remaining verification and requirements:
 - Run the compiled MySQL dictionary integration tests once Docker responds. Complete the Docker Compose smoke test and browser end-to-end tests.
 - Full concurrent product-edit UX, including a guided refresh and retry flow.
 - Full-scale generator run, representative performance measurements, and bulk concurrency verification.
+
+## Runtime verification — 2026-11-29
+
+- Preserved the existing history and the five pre-existing formatting edits.
+- Confirmed Docker CLI 28.1.1, Compose 2.35.1, and valid Compose syntax on Intel macOS 12.7.6.
+- The daemon socket timed out. Docker host logs show a full disk, and VM logs show I/O errors and an EXT4 read-only remount. Host free space at inspection was 2.2 GiB.
+- Unit tests: backend 9/9 and frontend API 4/4. Frontend lint and production build passed. The integration run was interrupted during Testcontainers initialization after 50 seconds.
+- Corrected generator selection and category construction. Unit tests verify an average of 20 values where at least 20 are applicable, required values for ACTIVE products, and a six-level full profile. Dictionary IDs are sampled from the values actually generated. SQL execution and throughput still require MySQL.
+- No generator reset was executed. README documents the isolated Compose setup, both generation commands and SQL verification.
+- After Docker Desktop recovers, verify running containers, health and Flyway, then verify category inheritance, listing and filters, product writes and conflicts, dictionary creation, both bulk modes and real generator row counts.
 
 ## Actual progress — Milestone 0 bootstrap
 

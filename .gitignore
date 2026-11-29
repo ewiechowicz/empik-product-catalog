@@ -89,6 +89,13 @@ Temporary Items
 compose.override.yaml
 compose.override.yml
 *.local.yml
+Docker.raw
+*.qcow2
+*.vhdx
+db-dumps/
+*.dump
+*.dump.sql
+*.sql.gz
 
 # Editor and OS temporary files
 *.suo
