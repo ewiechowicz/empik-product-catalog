@@ -1,0 +1,18 @@
+brands	Marki	Pracownia Rzeczna|Papierowa Przystań|Słowo i Ślad|Splot Elektronika|Fala Technika|Nurt Urządzenia|Brzmienie Północy|Zagajnik Dźwięku|Cicha Scena|Klockowa Polana|Mała Pracownia|Pudełko Pomysłów|Kostka i Szlak|Planszowa Przystań|Gry z Polany|Papierowy Szlak|Biała Kartka|Margines Studio|Dom nad Rzeką|Zielona Półka|Pracownia Północ|Ruch i Szlak|Pracownia Treningu|Równy Krok|Ślad Koloru|Pracownia Pigmentu|Odcień i Linia|Droga i Porządek|Przystań Podróży|Lekki Bagaż
+origin	Kraje produkcji	Polska|Czechy|Niemcy|Włochy|Portugalia|Chiny|Wietnam
+packaging	Rodzaje opakowań	Pudełko kartonowe|Obwoluta papierowa|Opaska z tektury|Torebka papierowa
+authors	Autorzy i projektanci	Iga Jarzębińska|Tomasz Rogowiecki|Maja Łozina|Paweł Zaleski|Natalia Miedziana|Jan Sosnowicz|Anna Rzeczycka|Łukasz Olchowy|Oliwia Łęgowska|Karol Doliniec
+publishers	Wydawcy	Oficyna Pod Jarzębiną|Wydawnictwo Brzeg|Papierowa Przystań|Słowo i Ślad|Oficyna Cisza
+languages	Języki	Polski|Angielski|Niemiecki|Francuski|Ukraiński
+bindings	Oprawy książek	Miękka|Zintegrowana|Twarda
+themes	Motywy literackie	Przyjaźń|Pamięć|Podróż|Rodzina|Przyroda|Odwaga
+connectivity	Interfejsy i łączność	USB-C|USB-A|Bluetooth|Wi-Fi|Ethernet|HDMI|Minijack 3,5 mm
+colors	Kolory	Czarny|Biały|Granatowy|Błękitny|Zielony|Czerwony|Beżowy|Szary|Brązowy|Żółty|Fioletowy|Miętowy
+materials	Materiały	Drewno bukowe|Ceramika|Szkło|Stal nierdzewna|Tworzywo ABS|Silikon|Bambus|Aluminium
+toy_materials	Materiały zabawek	Drewno bukowe|Tworzywo ABS|Karton|Tkanina bawełniana|Silikon
+artists	Wykonawcy muzyczni	Trio Północne|Kwartet Nadbrzeżny|Lena Bursztyn|Mikołaj Szelest|Zespół Polana|Dolina Dźwięku|Hanna Sitowie|Kolektyw Mgła
+labels	Wytwórnie muzyczne	Brzmienie Północy|Zagajnik Dźwięku|Cicha Scena
+media	Nośniki muzyczne	CD|Płyta winylowa
+formats	Formaty papieru	A4|A5|A6
+sport_materials	Materiały sprzętu sportowego	Kauczuk|Pianka EVA|Silikon|Poliester|Korek|Nylon
+travel_materials	Materiały akcesoriów podróżnych	Poliester|Nylon|Płótno bawełniane|Poliwęglan|Silikon

@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState } from "react";
-import { useSearchParams, useNavigate } from "react-router-dom";
+import { useMemo, useState } from "react";
+import { useLocation, useSearchParams, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Alert,
@@ -7,11 +7,6 @@ import {
   Button,
   Checkbox,
   CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  LinearProgress,
   MenuItem,
   Pagination,
   Stack,
@@ -23,9 +18,11 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { bulkUpdate, getCategories, getDictionaryAttributes, getDictionaryValue, getProducts } from "../api";
-import type { Category, DictionaryValue } from "../api";
+import { getCategories, getDictionaryAttributes, getDictionaryValue, getProducts } from "../api";
+import type { Category, BulkUpdateResult } from "../api";
 import DictionaryAutocomplete from "../components/DictionaryAutocomplete";
+import BulkUpdateDialog from "../components/BulkUpdateDialog";
+import { bulkResultSummary, bulkSelection } from "../bulkUpdateForm";
 
 function flattenCategories(
   categories: Category[],
@@ -43,6 +40,8 @@ function flattenCategories(
 export default function ProductsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { search: listSearch } = useLocation();
+  const productNavigation = { state: { listSearch, previous: "list" } };
   const queryClient = useQueryClient();
   const page = Number(searchParams.get("page") || 0);
   const size = Number(searchParams.get("size") || 20);
@@ -81,11 +80,6 @@ export default function ProductsPage() {
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [allMatching, setAllMatching] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
-  const [attributeCode, setAttributeCode] = useState("");
-  const [bulkValue, setBulkValue] = useState<DictionaryValue[]>([]);
-  const [bulkPending, setBulkPending] = useState(false);
-  const bulkInFlight = useRef(false);
-  const [bulkError, setBulkError] = useState("");
   const dictionaryAttributes = useQuery({
     queryKey: ["dictionary-attributes"],
     queryFn: getDictionaryAttributes,
@@ -100,12 +94,12 @@ export default function ProductsPage() {
   const filterCode = searchParams.get("dictionaryAttribute") ??
     dictionaryAttributes.data?.find((attribute) => attribute.dictionaryId === filterValue.data?.dictionaryId)?.code ?? "";
   const filterDictionary = dictionaryAttributes.data?.find((attribute) => attribute.code === filterCode);
-  const bulkDictionary = dictionaryAttributes.data?.find((attribute) => attribute.code === attributeCode);
 
   const dictionaryOptions = dictionaryAttributes.data?.map((attribute) => (
     <MenuItem key={attribute.code} value={attribute.code}>{attribute.name}</MenuItem>
   ));
-  const [bulkResult, setBulkResult] = useState("");
+  const [bulkResult, setBulkResult] = useState<BulkUpdateResult | null>(null);
+  const selection = bulkSelection(allMatching, selectedIds, products.data?.totalElements, searchParams);
 
   return (
     <Stack spacing={2}>
@@ -123,13 +117,13 @@ export default function ProductsPage() {
             variant="outlined"
             disabled={selectedIds.length === 0 && !allMatching}
             onClick={() => {
-              setBulkError("");
+              setBulkResult(null);
               setBulkOpen(true);
             }}
           >
             Masowa aktualizacja
           </Button>
-          <Button variant="contained" onClick={() => navigate("/products/new")}>
+          <Button variant="contained" onClick={() => navigate("/products/new", productNavigation)}>
             Dodaj produkt
           </Button>
         </Stack>
@@ -283,7 +277,7 @@ export default function ProductsPage() {
                   key={product.id}
                   hover
                   sx={{ cursor: "pointer" }}
-                  onClick={() => navigate(`/products/${product.id}`)}
+                  onClick={() => navigate(`/products/${product.id}`, productNavigation)}
                 >
                   <TableCell padding="checkbox" onClick={(event) => event.stopPropagation()}>
                     <Checkbox
@@ -323,93 +317,21 @@ export default function ProductsPage() {
           />
         </>
       )}
-      {bulkResult && <Alert severity="info">{bulkResult}</Alert>}
-      <Dialog
-        open={bulkOpen}
-        onClose={() => { if (!bulkPending) setBulkOpen(false); }}
-        fullWidth
-        maxWidth="sm"
-      >
-        <DialogTitle>Masowa aktualizacja</DialogTitle>
-        <DialogContent
-          sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 2 }}
-        >
-          {bulkError && <Alert severity="error">{bulkError}</Alert>}
-          {bulkPending && <LinearProgress aria-label="Trwa masowa aktualizacja" />}
-          <TextField
-            select
-            label="Atrybut słownikowy"
-            value={bulkDictionary?.code ?? ""}
-            disabled={bulkPending}
-            onChange={(event) => {
-              setAttributeCode(event.target.value);
-              setBulkValue([]);
-            }}
-          >
-            <MenuItem value="" disabled>Wybierz atrybut</MenuItem>
-            {dictionaryOptions}
-          </TextField>
-          {bulkDictionary?.dictionaryId != null && (
-            <DictionaryAutocomplete
-              key={bulkDictionary.code}
-              dictionaryId={bulkDictionary.dictionaryId}
-              label="Wartość słownikowa"
-              disabled={bulkPending}
-              value={bulkValue}
-              onChange={setBulkValue}
-            />
-          )}
-        </DialogContent>
-        <DialogActions>
-          <Button disabled={bulkPending} onClick={() => setBulkOpen(false)}>Anuluj</Button>
-          <Button
-            variant="contained"
-            disabled={bulkPending || !bulkDictionary || bulkValue.length === 0}
-            onClick={async () => {
-              if (bulkInFlight.current) return;
-              bulkInFlight.current = true;
-              setBulkPending(true);
-              setBulkError("");
-              try {
-                const result = await bulkUpdate({
-                  productIds: allMatching ? [] : selectedIds,
-                  allMatching,
-                  name: searchParams.get("name") || undefined,
-                  ean: searchParams.get("ean") || undefined,
-                  categoryId: searchParams.get("categoryId")
-                    ? Number(searchParams.get("categoryId"))
-                    : undefined,
-                  status: searchParams.get("status") as
-                    | "DRAFT"
-                    | "ACTIVE"
-                    | undefined,
-                  dictionaryValueId: searchParams.get("dictionaryValueId")
-                    ? Number(searchParams.get("dictionaryValueId"))
-                    : undefined,
-                  attributeCode,
-                  dictionaryValueIdToSet: bulkValue[0]?.id,
-                });
-                setBulkResult(
-                  `Zaktualizowano: ${result.successful}; pominięto: ${result.skipped}; błędy: ${result.failed}`,
-                );
-                setBulkOpen(false);
-                await products.refetch();
-              } catch (reason) {
-                setBulkError(
-                  reason instanceof Error
-                    ? reason.message
-                    : "Błąd masowej aktualizacji",
-                );
-              } finally {
-                bulkInFlight.current = false;
-                setBulkPending(false);
-              }
-            }}
-          >
-            {bulkPending ? "Aktualizowanie…" : "Uruchom"}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      {bulkResult && <Alert severity="info">{bulkResultSummary(bulkResult)}</Alert>}
+      {bulkOpen && (
+        <BulkUpdateDialog
+          attributes={dictionaryAttributes.data ?? []}
+          attributesPending={dictionaryAttributes.isPending}
+          attributesError={dictionaryAttributes.isError}
+          selection={selection}
+          onClose={() => setBulkOpen(false)}
+          onComplete={(result) => {
+            setBulkResult(result);
+            setBulkOpen(false);
+            void products.refetch();
+          }}
+        />
+      )}
     </Stack>
   );
 }

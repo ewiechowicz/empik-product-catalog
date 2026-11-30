@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useRef, useState } from "react";
+import { useBeforeUnload, useBlocker, useParams } from "react-router-dom";
 import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Alert,
@@ -7,6 +7,10 @@ import {
   Button,
   Checkbox,
   CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   FormControlLabel,
   MenuItem,
   Stack,
@@ -22,6 +26,27 @@ import {
 } from "../api";
 import type { Attribute, AttributeValueRequest, Category, DictionaryValue, Product } from "../api";
 import DictionaryAutocomplete from "../components/DictionaryAutocomplete";
+import ProductPageHeading from "../components/ProductPageHeading";
+import { useProductNavigation } from "./useProductNavigation";
+
+function formSnapshot(
+  fields: readonly unknown[],
+  values: Record<string, AttributeValueRequest>,
+  dictionaries: Record<string, DictionaryValue[]>,
+) {
+  return JSON.stringify([
+    fields,
+    Object.keys(values).sort().flatMap((code) => {
+      const { textValue, numberValue, booleanValue } = values[code];
+      return textValue || numberValue != null || booleanValue != null
+        ? [[code, textValue || null, numberValue ?? null, booleanValue ?? null]]
+        : [];
+    }),
+    Object.keys(dictionaries).sort().flatMap((code) =>
+      dictionaries[code].length ? [[code, dictionaries[code].map(({ id }) => id).sort((a, b) => a - b)]] : [],
+    ),
+  ]);
+}
 
 function CategorySelect({
   value,
@@ -67,21 +92,25 @@ function CategorySelect({
 export default function ProductFormPage() {
   const { id } = useParams();
   const productId = id ? Number(id) : undefined;
+  const { goBack, backLabel } = useProductNavigation(productId);
   const product = useQuery({
     queryKey: ["product", productId],
     queryFn: () => getProduct(productId!),
     enabled: productId !== undefined,
   });
 
-  if (productId !== undefined && product.isPending) return <CircularProgress />;
-  if (productId !== undefined && !product.data && product.isError) {
-    return <Alert severity="error">{product.error.message}</Alert>;
+  if (productId !== undefined && !product.data) {
+    return (
+      <ProductPageHeading label={backLabel} onBack={goBack}>
+        {product.isError ? <Alert severity="error">{product.error.message}</Alert> : <CircularProgress />}
+      </ProductPageHeading>
+    );
   }
   return <ProductForm key={id ?? "new"} product={product.data} />;
 }
 
 function ProductForm({ product }: { product?: Product }) {
-  const navigate = useNavigate();
+  const { goBack, showSaved, backLabel } = useProductNavigation(product?.id);
   const queryClient = useQueryClient();
   const [ean, setEan] = useState(product?.ean ?? "");
   const [name, setName] = useState(product?.name ?? "");
@@ -107,6 +136,17 @@ function ProductForm({ product }: { product?: Product }) {
   });
   const [error, setError] = useState("");
   const creatingDictionaryValue = useIsMutating({ mutationKey: ["dictionary-create"] }) > 0;
+  const snapshot = formSnapshot([ean, name, categoryId, status], values, dictionaryValues);
+  const [initialSnapshot] = useState(snapshot);
+  const savedForm = useRef(false);
+  const isDirty = snapshot !== initialSnapshot;
+  const blocker = useBlocker(() => isDirty && !savedForm.current);
+  useBeforeUnload((event) => {
+    if (isDirty && !savedForm.current) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+  });
 
   const attributes = useQuery({
     queryKey: ["attributes", categoryId],
@@ -139,9 +179,11 @@ function ProductForm({ product }: { product?: Product }) {
       return product ? updateProduct(product.id, body) : createProduct(body);
     },
     onSuccess: (saved) => {
+      savedForm.current = true;
       queryClient.setQueryData(["product", saved.id], saved);
       void queryClient.invalidateQueries({ queryKey: ["products"] });
-      navigate(`/products/${saved.id}`);
+      if (blocker.state === "blocked") blocker.reset();
+      showSaved(saved.id);
     },
     onError: (reason: Error) => setError(reason.message),
   });
@@ -164,9 +206,11 @@ function ProductForm({ product }: { product?: Product }) {
   return (
     <Box sx={{ maxWidth: 760 }}>
       <Stack spacing={2}>
-        <Typography variant="h4">
-          {product ? "Edytuj produkt" : "Nowy produkt"}
-        </Typography>
+        <ProductPageHeading label={backLabel} onBack={goBack}>
+          <Typography variant="h4">
+            {product ? "Edytuj produkt" : "Nowy produkt"}
+          </Typography>
+        </ProductPageHeading>
         {error && <Alert severity="error">{error}</Alert>}
         <TextField
           label="EAN"
@@ -268,9 +312,19 @@ function ProductForm({ product }: { product?: Product }) {
           >
             {save.isPending ? "Zapisywanie..." : "Zapisz"}
           </Button>
-          <Button onClick={() => navigate(-1)}>Anuluj</Button>
+          <Button onClick={goBack}>Anuluj</Button>
         </Stack>
       </Stack>
+      {blocker.state === "blocked" && (
+        <Dialog open onClose={blocker.reset} aria-labelledby="unsaved-product-title">
+          <DialogTitle id="unsaved-product-title">Niezapisane zmiany</DialogTitle>
+          <DialogContent>Jeśli opuścisz formularz, stracisz niezapisane zmiany.</DialogContent>
+          <DialogActions>
+            <Button autoFocus onClick={blocker.reset}>Zostań</Button>
+            <Button color="warning" onClick={blocker.proceed}>Opuść formularz</Button>
+          </DialogActions>
+        </Dialog>
+      )}
     </Box>
   );
 }

@@ -15,6 +15,7 @@ interface Props {
   required?: boolean;
   allowCreate?: boolean;
   disabled?: boolean;
+  compactList?: boolean;
   label: string;
   onChange: (values: DictionaryValue[]) => void;
 }
@@ -28,6 +29,7 @@ export default function DictionaryAutocomplete({
   required,
   allowCreate = false,
   disabled = false,
+  compactList = false,
   label,
   onChange,
 }: Props) {
@@ -113,6 +115,13 @@ export default function DictionaryAutocomplete({
       getOptionDisabled={(option) =>
         "action" in option && option.action === "more" && search.isFetching
       }
+      slotProps={compactList ? {
+        listbox: { sx: {
+          maxHeight: "min(17rem, 36dvh)",
+          "& .MuiAutocomplete-option": { whiteSpace: "normal", overflowWrap: "anywhere", display: "block" },
+        } },
+        popper: { sx: { maxWidth: "calc(100vw - 32px)" } },
+      } : undefined}
       loading={loading}
       loadingText="Ładowanie…"
       noOptionsText={searchFailed ? "Nie udało się pobrać wartości" : "Brak wyników"}

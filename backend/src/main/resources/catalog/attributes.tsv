@@ -1,0 +1,300 @@
+common	brand	Marka	d:brands!
+common	series	Kolekcja	t:@series
+common	edition	Wariant	t:@variant
+common	origin	Kraj produkcji	d:origin
+common	packaging	Opakowanie	d:packaging
+common	pack_weight	Masa z opakowaniem (g)	n:80:3000
+common	pack_width	Szerokość opakowania (cm)	n:8:40
+common	pack_height	Wysokość opakowania (cm)	n:3:36
+common	recyclable	Opakowanie do recyklingu	b:80
+common	limited	Edycja limitowana	b:8
+books	author	Autor	d:authors!
+books	publisher	Wydawca	d:publishers!
+books	pages	Liczba stron	n:64:720!
+books	language	Język tekstu	d:languages!
+books	binding	Oprawa	d:bindings
+books	translators	Informacja o tłumaczeniu	t:Przekład z języka angielskiego|Przekład z języka francuskiego|Tekst oryginalny
+books	illustrations	Ilustracje	b:45	2
+books	illustration_style	Technika ilustracji	t:Rysunek tuszem|Akwarela|Grafika cyfrowa	2
+books	print_year	Rok wydania	n:2020:2026
+books	print_run	Nakład (egz.)	n:500:12000
+books	edition_number	Numer wydania	n:1:4
+books	chapter_count	Liczba rozdziałów	n:5:28
+books	summary	Tematyka	t:Podróże i codzienność|Relacje i pamięć|Odkrywanie nowych miejsc
+books	audience	Grupa odbiorców	t:Młodzież i dorośli|Czytelnicy początkujący|Czytelnicy zaawansowani
+books	recommended_age	Wiek czytelnika (lata)	n:8:16
+books	appendix	Zawiera dodatki	b:48
+books	bookmark	Zakładka w komplecie	b:20
+books	reference_index	Indeks pojęć	b:28
+books	contents	Spis treści	b:90
+books	dust_jacket	Obwoluta	b:30
+books	paper	Papier	t:Kremowy|Biały matowy|Offsetowy
+books	paper_weight	Gramatura papieru (g/m²)	n:70:120
+books	font	Stopień pisma (pkt)	n:10:14
+books	book_width	Szerokość książki (mm)	n:120:170
+books	book_height	Wysokość książki (mm)	n:178:240
+books	margin	Szerokość marginesu (mm)	n:12:25
+books	ink	Druk	t:Jednobarwny|Dwubarwny|Pełnokolorowy
+books	reading_time	Orientacyjny czas lektury (min)	n:120:700
+books	themes	Motywy	d:themes*
+electronics	model	Model urządzenia	d:models!
+electronics	power	Pobór mocy (W)	n:2:35
+electronics	connectivity	Łączność	d:connectivity*
+electronics	manufacturer	Producent	d:brands!
+electronics	wireless	Obsługa połączeń bezprzewodowych	b:65
+electronics	color	Kolor obudowy	d:colors
+electronics	material	Materiał obudowy	d:materials
+electronics	voltage	Napięcie zasilania (V)	n:5:12
+electronics	warranty	Gwarancja (mies.)	n:12:36
+electronics	manual_language	Język instrukcji	d:languages
+electronics	cable	Przewód w zestawie	b:85
+electronics	adapter	Zasilacz w zestawie	b:70
+electronics	reset	Reset do ustawień fabrycznych	b:85	2
+electronics	firmware	Aktualizacja oprogramowania	b:75
+electronics	indicator	Wskaźnik pracy	b:90	2
+electronics	storage_temperature_min	Minimalna temperatura przechowywania (°C)	n:-15:-5
+electronics	storage_temperature_max	Maksymalna temperatura przechowywania (°C)	n:40:55
+electronics	operating_temperature_min	Minimalna temperatura pracy (°C)	n:0:5
+electronics	operating_temperature_max	Maksymalna temperatura pracy (°C)	n:30:40
+electronics	device_width	Szerokość urządzenia (mm)	n:40:180
+electronics	device_height	Wysokość urządzenia (mm)	n:12:100
+electronics	device_depth	Głębokość urządzenia (mm)	n:20:140
+electronics	device_weight	Masa urządzenia (g)	n:35:700
+electronics	replacement	Pozyskanie części zamiennych	b:40
+electronics	service	Obsługa serwisowa	t:Serwis wysyłkowy|Serwis punktowy
+electronics	power_source	Źródło zasilania	t:Port USB|Zasilacz sieciowy|Akumulator
+electronics	finish	Wykończenie obudowy	t:Matowe|Satynowe|Szczotkowane
+electronics	firmware_version	Wersja oprogramowania	t:1.2|2.0|2.4	3
+electronics	kit	Zawartość zestawu	t:Urządzenie i instrukcja|Urządzenie z instrukcją i kartą gwarancyjną
+music	artist	Wykonawca	d:artists!
+music	label	Wytwórnia	d:labels!
+music	medium	Nośnik	d:media!
+music	tracks	Liczba utworów	n:6:18
+music	duration	Czas trwania (min)	n:28:76
+music	release_year	Rok wydania	n:2015:2026
+music	recording_year	Rok nagrania	n:2000:2014
+music	composer	Kompozytor	d:artists	2
+music	producer	Producent muzyczny	d:artists
+music	mix	Miks	t:Studyjny|Koncertowy
+music	mastering	Mastering	t:Studyjny|Remaster cyfrowy
+music	live	Nagranie koncertowe	b:18
+music	instrumental	Utwory instrumentalne	b:48
+music	booklet	Książeczka	b:72
+music	liner_notes	Komentarz do nagrań	b:45
+music	bonus_tracks	Utwory dodatkowe	b:26
+music	booklet_pages	Liczba stron książeczki	n:4:24
+music	track_average	Średnia długość utworu (min)	n:3:6
+music	stereo	Nagranie stereofoniczne	b:96
+music	recording_country	Kraj nagrania	d:origin
+music	performance	Obsada wykonawcza	t:Solo|Duet|Zespół
+music	sound	Charakter brzmienia	t:Akustyczne|Elektryczne|Mieszane
+music	slipcase	Etui ochronne	b:40
+music	cover_finish	Wykończenie okładki	t:Matowe|Błyszczące
+music	production	Rodzaj produkcji	t:Wydanie niezależne|Produkcja studyjna
+music	reissue	Wznowienie	b:30
+music	printed_lyrics	Teksty w książeczce	b:45	0
+music	booklet_language	Język książeczki	d:languages
+music	album_format	Typ albumu	t:Album studyjny|Album koncertowy|Kompilacja
+toys	toy_material	Materiał zabawki	d:toy_materials!
+toys	toy_age	Zalecany wiek od (lata)	n:3:8!
+toys	pieces	Liczba elementów	n:8:48
+toys	toy_width	Szerokość zabawki (cm)	n:8:24
+toys	toy_height	Wysokość zabawki (cm)	n:3:20
+toys	toy_depth	Głębokość zabawki (cm)	n:4:18
+toys	toy_weight	Masa zabawki (g)	n:100:800
+toys	toy_color	Kolor elementów	d:colors*
+toys	indoor	Do zabawy w pomieszczeniu	b:98
+toys	washable	Elementy zmywalne	b:65
+toys	rounded	Zaokrąglone krawędzie	b:82
+toys	storage_bag	Worek do przechowywania	b:36	0
+toys	manual	Instrukcja w zestawie	b:70
+toys	manual_toy_language	Język instrukcji zabawy	d:languages
+toys	skill	Rozwijana umiejętność	t:Koordynacja ręka–oko|Rozpoznawanie kształtów|Kreatywne myślenie
+toys	play	Sposób zabawy	t:Zabawa samodzielna|Zabawa z opiekunem
+toys	finish_toy	Wykończenie elementów	t:Matowe|Gładkie|Satynowe
+toys	warnings	Zalecenie bezpieczeństwa	t:Używać pod nadzorem osoby dorosłej|Opakowanie usunąć przed zabawą
+toys	spare_parts	Elementy zapasowe	b:20
+toys	instructions_card	Karta pomysłów	b:30
+toys	gift_box	Pudełko prezentowe	b:25
+toys	toy_theme	Motyw zabawki	t:Zwierzęta|Pojazdy|Przyroda
+toys	assembly_toy	Montaż przed zabawą	b:20	3
+toys	care_toy	Pielęgnacja	t:Przecierać wilgotną ściereczką|Czyścić miękką szczotką
+toys	play_time	Orientacyjny czas zabawy (min)	n:10:45
+toys	players_toy	Zalecana liczba dzieci	n:1:4
+toys	grip	Elementy ułatwiające chwyt	b:52	2
+toys	toy_spare	Dostępność części	b:20
+toys	toy_warranty	Gwarancja zabawki (mies.)	n:12:24
+games	game_language	Język gry	d:languages!
+games	min_players	Minimalna liczba graczy	n:1:2!
+games	max_players	Maksymalna liczba graczy	n:3:6!
+games	game_duration	Czas rozgrywki (min)	n:15:90
+games	game_age	Minimalny wiek gracza (lata)	n:7:14
+games	game_publisher	Wydawnictwo gier	d:publishers
+games	game_designer	Autor gry	d:authors
+games	game_artist	Ilustrator gry	d:artists
+games	difficulty	Poziom trudności	t:Łatwa|Średnia|Zaawansowana
+games	rounds	Liczba rund	n:3:8
+games	components	Liczba elementów gry	n:36:180
+games	game_cards	Karty w zestawie	b:85
+games	scorepad	Notes punktacji	b:30	1
+games	organizer_game	Wkładka do sortowania	b:48
+games	game_rules	Instrukcja drukowana	b:96
+games	quick_start	Skrót zasad	b:70
+games	game_release	Rok wydania gry	n:2018:2026
+games	game_box_width	Szerokość pudełka gry (cm)	n:12:30
+games	game_box_length	Długość pudełka gry (cm)	n:16:35
+games	game_box_depth	Głębokość pudełka gry (cm)	n:3:9
+games	game_play	Tryb rozgrywki	t:Kooperacyjny|Rywalizacyjny
+games	game_theme	Temat gry	t:Odkrywanie świata|Zagadki|Przyroda
+games	game_ending	Zakończenie gry	t:Po ustalonej liczbie rund|Po osiągnięciu celu
+games	take_along	Nadaje się do podróży	b:45
+games	game_reprint	Wznowienie gry	b:25
+games	player_aid	Pomoce gracza	b:60	1
+games	training_game	Wariant szkoleniowy	b:30
+games	game_demo	Przykładowa rozgrywka w instrukcji	b:75	3
+games	rulebook_pages	Liczba stron instrukcji	n:4:20
+stationery	paper_format	Format artykułu	d:formats!
+stationery	sheet_weight	Gramatura papieru (g/m²)	n:80:250
+stationery	sheet_count	Liczba arkuszy	n:12:96
+stationery	paper_shade	Odcień papieru	t:Biały|Kość słoniowa|Kremowy
+stationery	cover_color	Kolor okładki lub oprawy	d:colors
+stationery	paper_texture	Faktura papieru	t:Gładka|Lekko ziarnista|Satynowa
+stationery	acid_free	Papier bezkwasowy	b:67
+stationery	recycled_paper	Papier z recyklingu	b:38
+stationery	inkjet	Do druku atramentowego	b:45	2
+stationery	laser	Do druku laserowego	b:42	2
+stationery	duplex	Do zapisu dwustronnego	b:75
+stationery	eraser_resistance	Odporny na wycieranie	b:66
+stationery	paper_surface	Wykończenie powierzchni	t:Matowe|Satynowe
+stationery	paper_width	Szerokość produktu (mm)	n:100:210
+stationery	paper_height	Wysokość produktu (mm)	n:140:297
+stationery	pack_count_paper	Liczba sztuk w opakowaniu	n:1:12
+stationery	paper_opacity	Nieprzezroczystość papieru (%)	n:87:99
+stationery	paper_application	Przeznaczenie papieru	t:Domowe|Szkolne|Biurowe
+stationery	paper_motif	Motyw graficzny	t:Geometryczny|Roślinny|Jednolity
+stationery	paper_edge	Wykończenie krawędzi	t:Proste|Zaokrąglone
+stationery	sheet_print	Nadruk	t:Bez nadruku|Subtelne linie|Drobny wzór
+stationery	paper_vat	Faktura powierzchni na odwrocie	t:Gładka|Matowa
+stationery	paper_enclosure	Obwoluta ochronna	b:34	3
+stationery	paper_reference	Wzornik w komplecie	b:15
+stationery	paper_care	Sposób przechowywania	t:Chronić przed wilgocią|Przechowywać na płasko
+stationery	print_color	Kolor nadruku	d:colors
+stationery	paper_batch	Numer partii papieru	t:P24-A|P25-B|P26-C
+stationery	paper_density	Gęstość struktury	t:Zwarta|Lekka
+stationery	paper_origin	Pochodzenie włókien	t:Celuloza drzewna|Włókna z odzysku
+home	home_material	Materiał wykonania	d:materials!
+home	home_color	Kolor produktu	d:colors
+home	home_width	Szerokość (cm)	n:6:32
+home	home_height	Wysokość (cm)	n:4:30
+home	home_depth	Głębokość (cm)	n:5:28
+home	home_weight	Masa produktu (g)	n:100:1800
+home	finish_home	Wykończenie powierzchni	t:Matowe|Satynowe|Naturalne
+home	cleaning	Sposób czyszczenia	t:Miękka ściereczka|Delikatne mycie ręczne
+home	home_room	Miejsce użytkowania	t:Dom|Balkon|Zadaszony taras
+home	home_set	Liczba sztuk w zestawie	n:1:4
+home	home_style	Styl	t:Skandynawski|Naturalny|Minimalistyczny
+home	home_texture	Faktura powierzchni	t:Gładka|Delikatnie ryflowana
+home	home_shape	Kształt	t:Okrągły|Owalny|Prostokątny
+home	home_edges	Zaokrąglone krawędzie	b:62
+home	home_pad	Podkładka ochronna	b:30
+home	home_wash	Możliwość mycia wodą	b:62
+home	home_uv	Odporność na światło UV	b:38	0
+home	home_moisture	Odporność na wilgoć	b:62
+home	home_handmade	Wykończenie ręczne	b:22
+home	home_label	Oznaczenie pielęgnacji	b:74
+home	home_stack	Składowanie piętrowe	b:25
+home	home_repair	Dostępność akcesoriów	b:35
+home	home_assembly	Wymaga montażu	b:14	3
+home	home_storage	Zalecenie przechowywania	t:W suchym miejscu|W temperaturze pokojowej
+home	home_motif	Motyw dekoracyjny	t:Jednolity|Botaniczny|Geometryczny
+home	home_room_color	Odcień detali	d:colors
+home	home_usage	Zastosowanie	t:Codzienne|Okazjonalne
+home	home_coating	Warstwa ochronna	t:Lakier bezbarwny|Powłoka matowa|Powierzchnia bez powłoki	2
+home	home_warranty	Gwarancja (mies.)	n:12:24
+sports	sport_material	Materiał sprzętu	d:sport_materials!
+sports	sport_color	Kolor sprzętu	d:colors
+sports	sport_level	Poziom zaawansowania	t:Początkujący|Średniozaawansowany
+sports	sport_use	Miejsce treningu	t:Dom|Sala treningowa|Plener
+sports	sport_weight	Masa sprzętu (g)	n:60:1200
+sports	sport_pack_length	Długość po spakowaniu (cm)	n:18:45
+sports	sport_pack_width	Szerokość po spakowaniu (cm)	n:8:30
+sports	sport_pack_height	Wysokość po spakowaniu (cm)	n:3:20
+sports	sport_set	Liczba elementów zestawu	n:1:5
+sports	sport_texture	Faktura powierzchni	t:Gładka|Drobnoziarnista|Tłoczona
+sports	sport_care	Czyszczenie sprzętu	t:Przecierać po użyciu|Myć ręcznie
+sports	sport_grip	Powierzchnia antypoślizgowa	b:65	0
+sports	sport_case	Pokrowiec w komplecie	b:40
+sports	sport_instruction	Karta ćwiczeń	b:50
+sports	sport_manual_language	Język karty ćwiczeń	d:languages
+sports	sport_water	Odporność na zachlapanie	b:72
+sports	sport_uv	Odporność na ekspozycję słoneczną	b:38
+sports	sport_soft	Miękkie wykończenie	b:57
+sports	sport_portable	Przystosowany do transportu	b:78
+sports	sport_outdoor	Do użytku na zewnątrz	b:48
+sports	sport_weekly	Sugerowana częstotliwość (razy w tygodniu)	n:2:5	3
+sports	sport_session	Sugerowany czas sesji (min)	n:10:45
+sports	sport_storage	Przechowywanie sprzętu	t:W suchym miejscu|Z dala od źródeł ciepła
+sports	sport_finish	Wykończenie sprzętu	t:Matowe|Satynowe
+sports	sport_enclosure	Zamknięcie pokrowca	t:Sznurek|Zamek|Rzep
+sports	sport_repair	Dostępne części zamienne	b:32
+sports	sport_packaging_material	Materiał opakowania	t:Karton|Papier|Folia ochronna
+sports	sport_warranty	Okres gwarancji (mies.)	n:12:24
+sports	sport_visibility	Elementy odblaskowe	b:21
+art	art_colors	Paleta kolorów	d:colors*
+art	art_application	Przeznaczenie	t:Ćwiczenia|Ilustracja|Praca dekoracyjna
+art	art_audience	Poziom użytkownika	t:Początkujący|Hobbystyczny|Zaawansowany
+art	art_items	Liczba elementów zestawu	n:1:24
+art	art_saturation	Nasycenie koloru	t:Pastelowe|Zrównoważone|Intensywne
+art	art_opacity	Krycie	t:Transparentne|Półkryjące|Kryjące	1
+art	art_surface	Zalecane podłoże	t:Papier|Karton|Podłoże gruntowane
+art	art_finish	Efekt wykończenia	t:Matowy|Satynowy|Błyszczący
+art	art_mix	Możliwość mieszania kolorów	b:68	1
+art	art_light	Podwyższona światłotrwałość	b:50
+art	art_water	Odporność po związaniu	b:32
+art	art_layer	Do nakładania warstwami	b:66
+art	art_case	Etui na przybory	b:48
+art	art_chart	Wzornik kolorów	b:40
+art	art_tutorial	Instrukcja techniki	b:38
+art	art_tutorial_language	Język instrukcji	d:languages
+art	art_cleanup	Czyszczenie akcesoriów	t:Woda z mydłem|Sucha ściereczka
+art	art_storage	Zalecane przechowywanie	t:W suchym miejscu|Bez bezpośredniego światła
+art	art_temp	Zalecana temperatura przechowywania (°C)	n:15:23
+art	art_swatch	Kartka do prób w zestawie	b:30	2
+art	art_shape	Kształt opakowania	t:Prostokątne|Płaskie|Podłużne
+art	art_pack_length	Długość opakowania (cm)	n:12:32
+art	art_pack_width	Szerokość opakowania (mm)	n:30:150
+art	art_unit_weight	Masa zestawu (g)	n:70:600
+art	art_refill	Możliwość uzupełnienia zestawu	b:45
+art	art_xmas	Nadaje się na prezent	b:45
+art	art_pigment	Charakter palety	t:Chłodna|Ciepła|Neutralna
+art	art_collection	Kolekcja odcieni	t:Ziemia|Ogród|Morze
+art	art_label	Oznaczenia kolorów	b:80
+travel	travel_material	Materiał zewnętrzny	d:travel_materials!
+travel	travel_color	Kolor akcesorium	d:colors
+travel	travel_width	Szerokość akcesorium (cm)	n:10:35
+travel	travel_height	Wysokość akcesorium (cm)	n:8:50
+travel	travel_depth	Głębokość akcesorium (cm)	n:2:24
+travel	travel_weight	Masa bez zawartości (g)	n:65:1200
+travel	travel_closure	Rodzaj zamknięcia	t:Zamek błyskawiczny|Zatrzask|Sznurek
+travel	travel_lining	Podszewka	t:Poliester|Siatka|Bawełna
+travel	travel_compartments	Liczba przegród	n:1:5
+travel	travel_pockets	Liczba kieszeni	n:0:4
+travel	travel_mesh	Kieszeń z siatki	b:42	1
+travel	travel_loop	Uchwyt do zawieszenia	b:48
+travel	travel_handle	Uchwyt do przenoszenia	b:62	0
+travel	travel_water	Odporność na zachlapanie	b:64
+travel	travel_zips	Wzmocniony zamek	b:38
+travel	travel_fold	Składane do transportu	b:50
+travel	travel_label	Miejsce na identyfikator	b:35	0
+travel	travel_reinforced	Wzmocnione szwy	b:68
+travel	travel_pad	Miękkie wykończenie wnętrza	b:44
+travel	travel_wash	Możliwość prania ręcznego	b:58
+travel	travel_care	Pielęgnacja	t:Przecierać wilgotną ściereczką|Suszyć na płasko
+travel	travel_maintenance	Konserwacja zamknięcia	t:Czyścić na sucho|Usuwać piasek po podróży
+travel	travel_use	Rodzaj podróży	t:Krótki wyjazd|Podróż służbowa|Urlop
+travel	travel_finish	Faktura materiału	t:Gładka|Tkana|Matowa
+travel	travel_shape	Kształt akcesorium	t:Prostokątny|Zaokrąglony
+travel	travel_set	Liczba elementów kompletu	n:1:4
+travel	travel_warranty	Gwarancja podróżna (mies.)	n:12:24
+travel	travel_replace	Dostępne części zamienne	b:27
+travel	travel_storage	Sposób przechowywania	t:Rozłożone|W suchym miejscu
